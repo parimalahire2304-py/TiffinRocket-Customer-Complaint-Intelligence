@@ -9,7 +9,7 @@ from typing import Any
 from reviews import SENTIMENTS, THEMES, weekly_report
 from reviews.classifier import LOW_CONFIDENCE_THRESHOLD
 
-from app.services.dataset_store import DatasetStore, StoredDataset
+from .dataset_store import DatasetStore, StoredDataset
 
 
 def _pct(count: int, total: int) -> float:

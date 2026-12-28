@@ -15,9 +15,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import router as api_router
-from app.config import CORS_ORIGINS
-from app.services.dataset_store import get_dataset_store
+from .api.routes import router as api_router
+from .config import CORS_ORIGINS
+from .services.dataset_store import get_dataset_store
 
 logger = logging.getLogger("tiffinrocket.api")
 

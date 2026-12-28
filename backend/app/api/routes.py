@@ -8,8 +8,8 @@ from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
 from reviews.classifier import MODEL_VERSION, classify_detailed, get_model_info
 
-from app.config import MAX_REVIEW_LENGTH
-from app.schemas.api import (
+from ..config import MAX_REVIEW_LENGTH
+from ..schemas.api import (
     ClassifyRequest,
     ClassifyResponse,
     DatasetListResponse,
@@ -21,8 +21,8 @@ from app.schemas.api import (
     UploadPreviewResponse,
     WeeklyReportResponse,
 )
-from app.services.analytics import build_overview, build_weekly_report, query_reviews
-from app.services.dataset_store import (
+from ..services.analytics import build_overview, build_weekly_report, query_reviews
+from ..services.dataset_store import (
     DEFAULT_DATASET_ID,
     DatasetNotFoundError,
     DatasetValidationError,

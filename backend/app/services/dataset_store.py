@@ -14,7 +14,7 @@ from typing import Any
 from reviews import SENTIMENTS, THEMES, load_reviews
 from reviews.classifier import MODEL_VERSION, classify_detailed, detect_script
 
-from app.config import (
+from ..config import (
     DEFAULT_CSV_PATH,
     MAX_ROWS,
     MAX_UPLOAD_BYTES,
