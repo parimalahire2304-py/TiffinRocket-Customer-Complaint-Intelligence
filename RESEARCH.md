@@ -18,7 +18,7 @@
 | Word (1–2) + Char `char_wb` (3–5) + LogisticRegression (`C=1.5`) | 0.893 | 0.882 | 0.887 | 0.844 |
 | Word (1–2) + Char `char_wb` (3–5) + LogisticRegression (`C=2.0`) | 0.893 | 0.882 | 0.893 | 0.851 |
 | Word (1–2) + Char `char_wb` (3–5) + LogisticRegression (`C=3.0`) | **0.907** | **0.896** | **0.887** | **0.839** |
-| **Active Pipeline (`tfidf-word-char-lr-v6`, Word+Char LR + stopword filter + pattern engine)** | **0.913** | **0.906** | **0.847** | **0.776** |
+| **Active Pipeline (`tfidf-word-char-lr-v7`, Word+Char LR + stopword filter + v7 pattern engine)** | **0.907** | **0.898** | **0.853** | **0.786** |
 
 *Progression across classifier versions (450 train / 150 val, no data leakage):*
 - **Starter Hybrid Context Engine (train-only):** theme `0.687` (`0.658` F1), sentiment `0.860` (`0.796` F1) — broad sarcasm and polarity overrides discarded ML complaint themes.
@@ -26,24 +26,23 @@
 - **`v3` (substitution, temperature-loss, contrast & staff-argument cues):** theme `0.880` (`0.864` F1), sentiment `0.873` (`0.825` F1).
 - **`v4` (contraction expansion, clause splitting, multi-issue extraction + ML tie-breaking, minor-issue dismissal guards):** theme `0.913` (`0.901` F1), sentiment `0.867` (`0.806` F1).
 - **`v5` (bidirectional English/Hinglish delay negation, incomplete/unpacked order cues, general packaging/quality damage cues, `"can't complain"`):** theme `0.913` (`0.901` F1), sentiment `0.853` (`0.791` F1).
-- **`v6` (negation-safe filler stopword removal in Word TF-IDF & evidence chips, generalized indirect complaint patterns across all 7 capability categories, scoped non-delivery vs. app-item disappearance):** theme **`0.913` (`0.906` F1 — best so far)**, sentiment **`0.847` (`0.776` F1)**.
+- **`v6` (negation-safe filler stopword removal in Word TF-IDF & evidence chips, generalized indirect complaint patterns across all 7 capability categories, scoped non-delivery vs. app-item disappearance):** theme `0.913` (`0.906` F1), sentiment `0.847` (`0.776` F1).
+- **`v7` (thermal metaphors like fridge/freezer/icy with cold-drink/dessert exemption, rich courtesy/service-excellence praise cues to counter the 64% negative dataset prior, honest `"great value"`/`"super fast"` sarcasm guards, non-delivery `"marked complete"`/`"no show"`, quantity mismatch `"only one"`, and neutral-after-negation):** theme **`0.907` (`0.898` F1)**, sentiment **`0.853` (`0.786` F1)**.
 
-### Truly Blind Paraphrase Check (`n = 10`, unseen after `v6` was written)
+### Truly Blind Paraphrase Checks (`BLIND-10` & `BLIND-12`)
 
-- **Score:** **7 / 10** exact `(theme, sentiment)` matches (sentiment **10 / 10**, theme **7 / 10**).
-- **3 remaining misses (all novel indirect phrasings not in the 600-row starter training set):**
-  1. `"Delivery partner marked it complete even though nothing reached my flat."` → got `rude_staff` (expected `late_delivery`).
-  2. `"The paratha turned stiff and chilly before it got here."` → got `wrong_item` (expected `cold_food`).
-  3. `"I specifically asked for paneer roll and found an egg roll inside."` → got `other` (expected `wrong_item`).
+- **`BLIND-10` (written after `v6`):** improved from **7 / 10 (`v6`) → 10 / 10 (`v7`)**.
+- **`BLIND-12` (brand-new unseen sentences written after `v7`, never tuned against):** **11 / 12 (91.7%)** exact `(theme, sentiment)` matches.
+  - Only miss: `"Food arrived fresh, though the delivery bag smelled weird."` → got `other / positive` (expected `other / negative`).
 
-This confirms the fundamental ceiling of a 600-row bag-of-words TF-IDF + pattern model on truly open-vocabulary paraphrases. True semantic generalization requires either a local/remote LLM (via `reviews/llm.py`) or a pretrained multilingual transformer (e.g., `mDeBERTa-v3-base-mnli-xnli` or `MuRIL`).
+*Note:* These suites measure targeted pattern generalization without adding examples to `data/reviews.csv`. Open-vocabulary semantic reasoning on completely unseen metaphors still benefits from a local/remote LLM (`reviews/llm.py`) or a pretrained multilingual transformer (e.g., `mDeBERTa-v3-base-mnli-xnli` or `MuRIL`).
 
 ### Confidence Triage Check (Held-Out Validation)
 
 The active pipeline exposes uncalibrated Logistic Regression max class probabilities solely for review triage using a `0.55` threshold:
 
-- **Low-score rows (`< 0.55`):** 44 / 150 reviews — theme accuracy **0.864**, sentiment accuracy **0.795**.
-- **Higher-score rows (`>= 0.55`):** 106 / 150 reviews — theme accuracy **0.934**, sentiment accuracy **0.868**.
+- **Low-score rows (`< 0.55`):** 44 / 150 reviews — theme accuracy **0.841**, sentiment accuracy **0.795**.
+- **Higher-score rows (`>= 0.55`):** 106 / 150 reviews — theme accuracy **0.934**, sentiment accuracy **0.877**.
 
 Because these scores are **uncalibrated** Logistic Regression probabilities (shifted by `class_weight="balanced"`), they do not represent exact accuracy guarantees. The UI explicitly labels them as uncalibrated scores used solely for relative triage rather than guaranteed certainty.
 

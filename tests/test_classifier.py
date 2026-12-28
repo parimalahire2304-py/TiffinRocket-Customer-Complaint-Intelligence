@@ -188,3 +188,23 @@ def test_hinglish_negation_order_incomplete_order_and_general_packaging():
         res = classify([text])[0]
         assert res["theme"] == exp_theme, f"Failed theme for '{text}': got {res['theme']}, expected {exp_theme}"
         assert res["sentiment"] == exp_sent, f"Failed sentiment for '{text}': got {res['sentiment']}, expected {exp_sent}"
+
+
+def test_v7_thermal_metaphors_courtesy_praise_and_blind_regressions():
+    cases = [
+        # Reported screenshot cases
+        ("The bread was warm, but the main course felt like it came straight from the fridge.", "cold_food", "negative"),
+        ("The restaurant followed every instruction and even included complimentary dessert.", "other", "positive"),
+        # Generalized indirect / beverage-safety / quantity-mismatch / neutral-negation checks
+        ("Cold coffee arrived chilled and refreshing, totally worth every penny.", "other", "positive"),
+        ("My curry felt like it had been pulled straight out of the freezer.", "cold_food", "negative"),
+        ("Waiter wasn't rude, just a bit distracted, overall okay.", "other", "neutral"),
+        ("Paid for two shakes but the box contained only one.", "wrong_item", "negative"),
+        ("Driver was a total no show after marking the order completed.", "late_delivery", "negative"),
+        ("The ice cream melted and tasted terrible.", "other", "negative"),
+        ("Ordered two pizzas and both were delicious and hot.", "other", "positive"),
+    ]
+    for text, exp_theme, exp_sent in cases:
+        res = classify([text])[0]
+        assert res["theme"] == exp_theme, f"Failed theme for '{text}': got {res['theme']}, expected {exp_theme}"
+        assert res["sentiment"] == exp_sent, f"Failed sentiment for '{text}': got {res['sentiment']}, expected {exp_sent}"

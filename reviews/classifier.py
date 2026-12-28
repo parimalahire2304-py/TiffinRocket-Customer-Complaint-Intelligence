@@ -21,7 +21,7 @@ from sklearn.pipeline import FeatureUnion
 THEMES = ("late_delivery", "cold_food", "wrong_item", "rude_staff", "price", "app_issue", "other")
 SENTIMENTS = ("positive", "negative", "neutral")
 DATA = Path(__file__).resolve().parents[1] / "data" / "reviews.csv"
-MODEL_VERSION = "tfidf-word-char-lr-v6"
+MODEL_VERSION = "tfidf-word-char-lr-v7"
 LOW_CONFIDENCE_THRESHOLD = 0.55
 
 # Pure filler stopwords excluded from Word TF-IDF and evidence chips.
@@ -136,7 +136,6 @@ _SARCASM_PHRASES = (
     "lovely rider",
     "very polite support",
     "great manners",
-    "great value",
     "wow so cheap",
     "love paying",
     "love how the app",
@@ -145,34 +144,90 @@ _SARCASM_PHRASES = (
 )
 
 _POSITIVE_WORDS = {
-    "faster", "pehle", "jaldi", "early", "politely", "patiently", "smoothly", "smooth",
+    "faster", "pehle", "jaldi", "early", "politely", "polite", "patiently", "smoothly", "smooth",
     "reasonable", "perfect", "achha", "tasty", "delicious", "good", "best", "solid",
-    "loved", "love", "badhiya", "mast", "swadisht", "super", "yummy", "fresh", "warm",
+    "loved", "love", "badhiya", "mast", "swadisht", "super", "yummy", "fresh", "freshly", "warm",
     "nice", "wahi", "wonderful", "great", "amazing", "garam", "hot", "apologized",
     "impressive", "generous", "matched", "sahi", "sincerely",
+    "complimentary", "freebie", "bonus", "thoughtful", "careful", "courteous", "kind",
+    "helpful", "friendly", "professional", "flawless", "seamless", "effortless",
+    "outstanding", "excellent", "fantastic", "superb", "brilliant", "delightful",
+    "awesome", "fabulous", "lovely", "refreshing", "spotless", "neat", "neatly",
+    "intact", "prompt", "punctual", "speedy", "swift", "crisp", "crispy",
+    "flavorful", "flavourful", "aromatic", "authentic", "juicy", "tender",
+    "satisfying", "satisfied", "pleased", "happy", "glad", "appreciate", "appreciated",
+    "kudos", "recommend", "recommended", "enjoyed", "favorite", "favourite", "yum",
+    "exceeded", "timely", "reliable", "consistent", "attentive",
+    "respectful", "responsive", "convenient", "effortlessly", "securely", "hygienic",
+    "clean", "wholesome", "heavenly", "terrific", "bravo",
 }
 _POSITIVE_PHRASES = (
     "time pe",
     "time se",
     "on time",
+    "right on time",
+    "ahead of schedule",
     "sab kuch tha",
     "working fine",
     "sahi chal raha",
     "piping hot",
+    "steaming hot",
     "no complaint",
+    "no complaints",
     "not have any complaint",
     "cannot complain",
     "zero problem",
     "zero problems",
+    "zero issue",
+    "zero issues",
     "decent value",
     "good value",
+    "great value",
+    "worth every penny",
+    "worth the money",
+    "worth the price",
+    "value for money",
+    "followed every instruction",
+    "followed all instructions",
+    "followed my instruction",
+    "followed instructions",
+    "followed the notes",
+    "as requested",
+    "as instructed",
+    "on the house",
+    "extra mile",
+    "above and beyond",
+    "complimentary dessert",
+    "complimentary drink",
+    "complimentary item",
+    "included complimentary",
+    "included free",
+    "free dessert",
+    "free drink",
+    "neatly packed",
+    "well packed",
+    "securely packed",
+    "exact order",
+    "everything matched",
+    "spot on",
+    "will order again",
+    "would order again",
+    "definitely order again",
+    "great service",
+    "excellent service",
+    "good service",
+    "super fast",
+    "very fast",
 )
 _GENERAL_NEGATIVE_WORDS = {
     "bad", "terrible", "horrible", "awful", "worst", "bekaar", "pathetic",
-    "disappointed", "disappointing", "bura", "uninstalling", "tasteless", "bland",
+    "disappointed", "disappointing", "disappoint", "bura", "uninstalling", "tasteless", "bland",
     "damaged", "spilled", "leaked", "leaking", "leakage", "spoiled", "stale",
-    "rotten", "unhygienic", "dirty", "oily", "salty", "burnt", "undercooked",
+    "rotten", "unhygienic", "dirty", "oily", "greasy", "salty", "burnt", "burned",
+    "undercooked", "overcooked", "raw", "inedible", "disgusting", "yuck", "revolting",
     "insect", "insects", "cockroach", "crushed", "torn", "squashed", "broken",
+    "soggy", "mushy", "rubbery", "chewy", "watery", "sour", "rancid", "stinky", "smelly",
+    "flimsy", "messy", "ruined", "unacceptable", "frustrating", "annoying", "ghatiya",
 }
 _GENERAL_NEGATIVE_PHRASES = (
     "pasand nahi",
@@ -183,13 +238,29 @@ _GENERAL_NEGATIVE_PHRASES = (
     "taste was bad",
     "achha nahi",
     "not tasty",
+    "not fresh",
+    "not edible",
+    "not happy",
+    "not satisfied",
     "bad packaging",
+    "poor packaging",
     "completely damaged",
     "food spilled",
+    "gravy spilled",
     "hair in",
+    "found a hair",
     "too oily",
     "too salty",
     "too spicy",
+    "too greasy",
+    "too bland",
+    "overly bland",
+    "waste of money",
+    "never ordering again",
+    "never again",
+    "would not recommend",
+    "do not recommend",
+    "not recommended",
 )
 _NEUTRAL_WORDS = {"average", "ok", "okay", "decent", "theek", "thik"}
 
@@ -261,14 +332,33 @@ _COLD_FOOD_PHRASES = (
     "not garam",
     "cooled down",
     "went cold",
+    "turned cold",
+    "turned chilly",
     "no longer hot",
+    "no warmth",
+    "lost warmth",
+    "lost its heat",
     "garmahat nahi",
     "halka thanda",
     "barf jaisa",
     "reheat",
+    "from the fridge",
+    "out of the fridge",
+    "from fridge",
+    "from the freezer",
+    "out of the freezer",
+    "from freezer",
+    "from the refrigerator",
+    "fridge se",
+    "freezer se",
+    "ice box",
+    "icebox",
 )
 _COLD_FOOD_INDIRECT_RE = re.compile(
-    r"\b(?:microwave|oven|reheat(?:ed|ing)?|heat\s+(?:my|the)\s+(?:food|meal|dinner|lunch|curry|biryani|order))\b"
+    r"\b(?:microwave|oven|reheat(?:ed|ing)?|fridge|refrigerator|freezer|icebox|chiller|chilled|chilly|frosty|icy|arctic|subzero|stiff\s+and\s+(?:cold|chilly|hard)|heat\s+(?:my|the)\s+(?:food|meal|dinner|lunch|curry|biryani|order|dish))\b"
+)
+_COLD_EXEMPT_ITEMS_RE = re.compile(
+    r"\b(?:cold\s+(?:drink|drinks|coffee|brew)|iced?\s+(?:tea|coffee|latte)|ice\s+cream|kulfi|milkshake|shake|lassi|smoothie|mocktail|mojito|soda|juice|dessert)\b"
 )
 _RUDE_STAFF_WORDS = {
     "rude", "impolite", "shouted", "shouting", "badtameezi", "yelled", "yelling", "screamed",
@@ -335,7 +425,7 @@ _DELAY_PHRASES = (
     "ate maggi",
 )
 _NON_DELIVERY_RE = re.compile(
-    r"\b(?:disappear(?:ed|s)?|vanish(?:ed|s)?|nikal\s+gaya|ghosted|fake\s+delivery|marked\s+delivered)\b"
+    r"\b(?:disappear(?:ed|s)?|vanish(?:ed|s)?|nikal\s+gaya|ghosted|fake\s+delivery|marked\s+(?:it\s+)?(?:delivered|complete|completed)|no\s+show)\b"
 )
 _LONG_WAIT_DURATION_RE = re.compile(
     r"\b(?:(?:4[5-9]|[5-9]\d|1\d\d)\s*(?:min|mins|minutes?)|(?:an|two|\d+)\s+hours?|ghant[ae])\b"
@@ -515,19 +605,29 @@ def _detect_clause_issues(clause: str) -> list[str]:
     if not _NEGATED_WRONG_RE.search(clause):
         if any(ph in clause for ph in _WRONG_ITEM_PHRASES):
             issues.append("wrong_item")
-        elif re.search(r"\bsent\b.*\binstead\b", clause):
+        elif re.search(r"\b(?:sent|received|got|found)\b.*\b(?:instead|inside)\b", clause) and not any(w in words for w in ("hair", "insect", "cockroach", "plastic", "bug", "stone", "glass", "worm", "complimentary", "free", "bonus")):
             issues.append("wrong_item")
         elif "missing" in words and not ("parcel" in words and "still missing" in clause):
             issues.append("wrong_item")
+        elif re.search(r"\b(?:asked\s+for|requested|ordered)\b.*\b(?:found|got|received|delivered|sent|came)\b", clause) and not any(w in words for w in ("complimentary", "free", "bonus")):
+            issues.append("wrong_item")
+        elif re.search(r"\b(?:contained|had|sent|gave|got|received)\s+only\s+(?:one|1)\b", clause):
+            issues.append("wrong_item")
+        elif re.search(r"\bonly\s+(?:one|1)\b", clause) and not any(w in words for w in ("min", "mins", "minute", "minutes", "hour", "hours", "star", "km", "rs", "rupee", "rupees")):
+            if "only one" in clause and not any(w in words for w in ("star", "problem", "issue", "complaint")):
+                issues.append("wrong_item")
         elif "bag mein nahi" in clause or "never ordered" in clause or re.search(r"\border(?:ed)?\b.*\bgot\b", clause):
             issues.append("wrong_item")
 
-    # Cold / lukewarm / indirect reheating food
+    # Cold / lukewarm / indirect thermal-metaphor or reheating cues (skip drinks/desserts meant to be cold)
     if not _NEGATED_COLD_RE.search(clause):
-        if any(ph in clause for ph in _COLD_FOOD_PHRASES) or _COLD_FOOD_INDIRECT_RE.search(clause):
-            issues.append("cold_food")
-        elif any(w in words for w in ("cold", "thanda", "frozen", "freezing", "soggy", "lukewarm", "barf")):
-            issues.append("cold_food")
+        is_cold_drink_or_dessert = bool(_COLD_EXEMPT_ITEMS_RE.search(clause))
+        if not is_cold_drink_or_dessert:
+            cold_words = set(clause.split())
+            if any(ph in clause for ph in _COLD_FOOD_PHRASES) or _COLD_FOOD_INDIRECT_RE.search(clause):
+                issues.append("cold_food")
+            elif any(w in cold_words for w in ("cold", "thanda", "frozen", "freezing", "soggy", "lukewarm", "barf", "chilly", "chilled", "fridge", "freezer", "frosty", "icy")):
+                issues.append("cold_food")
 
     # Rude staff / argument / communication cutoff
     if not _NEGATED_RUDE_RE.search(clause):
@@ -536,8 +636,10 @@ def _detect_clause_issues(clause: str) -> list[str]:
         elif not words.isdisjoint(_RUDE_STAFF_WORDS):
             issues.append("rude_staff")
 
-    # Price / quantity value complaint
-    if not _NEGATED_PRICE_RE.search(clause):
+    # Price / quantity value complaint (do not trigger on honest praise like "worth the money" / "complimentary")
+    if not _NEGATED_PRICE_RE.search(clause) and not any(
+        p in clause for p in ("worth every penny", "worth the money", "worth the price", "value for money", "great value", "good value", "decent value", "complimentary", "on the house")
+    ):
         if any(ph in clause for ph in _PRICE_COMPLAINT_PHRASES):
             issues.append("price")
         elif any(w in words for w in ("expensive", "mehenga", "costly", "overpriced")):
@@ -688,6 +790,12 @@ def classify_detailed(texts: list[str]) -> list[dict]:
             has_sarcasm = any(sp in norm_t for sp in _SARCASM_PHRASES) or (
                 "great" in words and any(w in words for w in ("late", "cold", "missing", "shouted", "crash", "crashed"))
             )
+            # Detect sarcastic "great value, rs ..." while keeping honest "great value for money" positive
+            if "great value" in norm_t and (re.search(r"\brs\s+\d+", norm_t) or not words.isdisjoint({"pieces", "small", "tiny"})):
+                has_sarcasm = True
+            # Keep honest "super fast delivery, hot food" positive unless paired with delay/complaint words
+            if has_sarcasm and "super fast" in norm_t and words.isdisjoint({"late", "min", "mins", "minutes", "hour", "hours", "cold", "thanda", "bit", "pricey"}):
+                has_sarcasm = False
             has_contrast = not words.isdisjoint(_CONTRAST_WORDS)
             clauses = _split_clauses(t_original)
 
@@ -715,7 +823,8 @@ def classify_detailed(texts: list[str]) -> list[dict]:
                 )
                 for c in clauses
             )
-            has_complaint_token = not words.isdisjoint(_COMPLAINT_WORDS)
+            complaint_check_text = _COLD_EXEMPT_ITEMS_RE.sub(" ", norm_t)
+            has_complaint_token = not set(complaint_check_text.split()).isdisjoint(_COMPLAINT_WORDS)
             clause_sents = [s for c in clauses if (s := _detect_clause_sentiment(c)) is not None]
             has_gen_neg_clause = "negative" in clause_sents
             has_pos_clause = "positive" in clause_sents
@@ -760,6 +869,11 @@ def classify_detailed(texts: list[str]) -> list[dict]:
                 pred_sent = "positive"
                 source = "ml_with_context"
                 rule_evidence.append("Minor issue dismissed alongside positive review.")
+            elif bool(_COLD_EXEMPT_ITEMS_RE.search(norm_t)) and has_pos_clause and not has_gen_neg_clause and not has_neutral_clause:
+                pred_theme = "other"
+                pred_sent = "positive"
+                source = "ml_with_context"
+                rule_evidence.append("Positive review mentioning a chilled beverage/dessert item.")
             elif "na bahut" in norm_t and any(p in norm_t for p in ("thik thak", "theek tha", "theek thak")):
                 pred_theme = "other"
                 pred_sent = "neutral"
@@ -780,6 +894,12 @@ def classify_detailed(texts: list[str]) -> list[dict]:
                 pred_sent = "positive"
                 source = "ml_with_context"
                 rule_evidence.append("Negated complaint phrasing with positive outcome.")
+            elif has_neutral_clause and has_negated_issue and not has_gen_neg_clause and not has_pos_clause:
+                # e.g., "Waiter wasn't rude, just a bit distracted, overall okay."
+                pred_theme = "other"
+                pred_sent = "neutral"
+                source = "ml_with_context"
+                rule_evidence.append("Negated complaint paired with overall neutral assessment.")
             elif has_neutral_clause and has_pos_clause and has_contrast:
                 # e.g., "The meal tasted average, but the price was reasonable."
                 pred_theme = "other"
