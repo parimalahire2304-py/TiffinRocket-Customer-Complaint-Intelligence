@@ -18,7 +18,7 @@ const PIPELINE_STEPS = [
   {
     step: '03',
     title: 'Python Classifier',
-    detail: 'Word (1–2) + character char_wb (3–5) TF-IDF features feed two independent Logistic Regression models (theme & sentiment) paired with narrow contextual safeguards.',
+    detail: 'Word (1–2) + character char_wb (3–5) TF-IDF features feed two independent Calibrated LinearSVC models (theme & sentiment) paired with a negative-first multilingual clause engine.',
   },
   {
     step: '04',
@@ -98,7 +98,7 @@ export function ModelInfoPage() {
               <div className="rounded-lg bg-[#FAF9F6] border border-[#EFECE6] p-3">
                 <div className="text-[#64748B]">Triage threshold</div>
                 <div className="font-semibold text-[#0F172A] mt-0.5 tabular-nums">
-                  {Math.round(info.low_confidence_threshold * 100)}% (uncalibrated LR score)
+                  {Math.round(info.low_confidence_threshold * 100)}% (calibrated LinearSVC score)
                 </div>
               </div>
             </div>

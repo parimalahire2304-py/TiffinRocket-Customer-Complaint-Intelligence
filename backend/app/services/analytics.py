@@ -22,6 +22,7 @@ def build_overview(store: DatasetStore, ds: StoredDataset) -> dict[str, Any]:
 
     sent_counter = Counter(r["sentiment"] for r in rows)
     theme_counter = Counter(r["theme"] for r in rows)
+    script_counter = Counter(r.get("script") or "unknown" for r in rows)
 
     pos = sent_counter.get("positive", 0)
     neg = sent_counter.get("negative", 0)
@@ -41,6 +42,14 @@ def build_overview(store: DatasetStore, ds: StoredDataset) -> dict[str, Any]:
         [
             {"label": th, "count": theme_counter.get(th, 0), "percentage": _pct(theme_counter.get(th, 0), total)}
             for th in THEMES
+        ],
+        key=lambda x: (-x["count"], x["label"]),
+    )
+
+    script_distribution = sorted(
+        [
+            {"label": sc, "count": cnt, "percentage": _pct(cnt, total)}
+            for sc, cnt in script_counter.items()
         ],
         key=lambda x: (-x["count"], x["label"]),
     )
@@ -83,6 +92,7 @@ def build_overview(store: DatasetStore, ds: StoredDataset) -> dict[str, Any]:
         "predicted_count": ds.predicted_count,
         "sentiment_distribution": sentiment_distribution,
         "theme_distribution": theme_distribution,
+        "script_distribution": script_distribution,
         "daily_volume": daily_volume,
         "recent_reviews": recent_reviews,
         "available_dates": sorted(valid_dates),

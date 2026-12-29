@@ -10,8 +10,8 @@ TiffinRocket is a dynamic multilingual customer complaint intelligence web appli
 | --- | --- |
 | **Frontend** | React `19.3.1`, TypeScript `5.9.3`, Vite `6.4.6`, Tailwind CSS `4.3.5`, Recharts `2.15.4`, Lucide React `0.511.0` |
 | **Backend API** | FastAPI `0.169.1`, Uvicorn `0.58.0`, Pydantic `2.12.4`, Python Multipart `0.0.37` (Python `3.13.1`) |
-| **ML & NLP** | scikit-learn `1.8.0` (Word + Char `TF-IDF` + balanced `LogisticRegression`), pandas `2.3.3`, NumPy `2.1.3`, clause-aware negation/pattern engine (`tfidf-word-char-lr-v7`) |
-| **Testing** | pytest `9.2.0` (backend & NLP — 34 tests), Vitest `3.2.7` + Testing Library + jsdom (frontend — 3 tests) |
+| **ML & NLP** | scikit-learn `1.8.0` (Word + Char `TF-IDF` + Calibrated `LinearSVC`), NumPy `2.1.3`, negative-first multilingual clause engine (`tfidf-word-char-calsvc-v9`) |
+| **Testing** | pytest `9.2.0` (backend, NLP, 52 contextual + 52 multilingual regressions — 142 tests), Vitest `3.2.7` + Testing Library + jsdom (frontend — 3 tests) |
 | **Tooling** | Node.js `v24.20.0`, npm `11.19.0`, PowerShell one-command launcher (`start.ps1`) |
 
 *(Legacy Streamlit UI has been completely removed from the runtime stack and replaced with React + FastAPI.)*
@@ -82,6 +82,9 @@ AZ4C-CAMPUS-L2-complaints-starter/
 ├── tests/
 │   ├── test_api.py              # FastAPI integration & dynamic switching tests
 │   ├── test_classifier.py       # Classifier, regression, X01–X20 & weekly_report tests
+│   ├── test_contextual_regressions.py # 52 negative-first, mixed, Hindi & multi-theme regressions
+│   ├── multilingual_regression_dataset.csv # 52 labelled multilingual regression test cases
+│   ├── test_multilingual_regression_suite.py # Parametrized runner over the CSV regression suite
 │   ├── test_comprehensive.py    # Edge-case & weekly_report contract tests
 │   └── test_sample.py           # Starter sample evaluator tests
 ├── .gitignore                   # Ignores caches, node_modules, dist, .env & data/reviews.csv
@@ -164,10 +167,10 @@ Open the URL printed by Vite (default: `http://127.0.0.1:5173`).
 
 ## Features & Pages
 
-- **Overview Dashboard**: Live KPIs (total, negative, positive, neutral), low-score triage banner (explaining uncalibrated Logistic Regression scores below the `55%` review threshold), horizontal theme distribution chart, sentiment bar chart, daily volume area chart, active dataset status strip, and recent reviews.
-- **Single Review Classifier**: Classifies any review live through `POST /api/classify` (`tfidf-word-char-lr-v7`) with optional example loader, validation, uncalibrated score metadata, detected script, normalized text, and grounded evidence chips.
+- **Overview Dashboard**: Live KPIs (total, negative, positive, neutral), low-score triage banner (calibrated `LinearSVC` probability threshold `55%`), horizontal theme distribution chart, sentiment bar chart, **script/language distribution** card, daily volume area chart, active dataset status strip, and recent reviews.
+- **Single Review Classifier**: Classifies any review live through `POST /api/classify` (`tfidf-word-char-calsvc-v9`) with negative-first prioritization on mixed positive+negative reviews, nuance handling for minor hedged delays outweighed by overall excellence, secondary complaint theme badges for multi-theme reviews, optional example loader, validation, calibrated probability metadata, detected script, normalized text, and grounded evidence chips.
 - **Datasets & CSV Upload**: Drag-and-drop/browse UTF-8 CSV upload with server-side validation, 10-row preview before activation, explicit activation button, dataset switching, deletion of temporary uploads, and one-click switch back to the default dataset.
-- **Review Explorer**: Debounced search, theme/sentiment/label-source/date-range/script/needs-review filters, pagination, responsive mobile cards, and a full-text detail drawer. Filters reset cleanly when the active dataset changes.
+- **Review Explorer**: Debounced search, theme/sentiment/label-source/date-range/script/needs-review filters, pagination, responsive mobile cards, secondary-theme `+N` indicators, **Export CSV** download (`/api/reviews/export`), and a full-text detail drawer showing mixed-sentiment status and secondary complaint themes. Filters reset cleanly when the active dataset changes.
 - **Weekly Complaint Report**: Calls the preserved Python `weekly_report()` function on the active dataset for any inclusive 7-day window (`week_start` through `week_start + 6`), showing the top 3 negative non-`other` themes, counts, earliest example, and CSV export.
 - **How It Works**: Explains the actual 5-step pipeline, measured held-out validation metrics, separate unseen challenge set results, and known limitations.
 
@@ -175,7 +178,11 @@ Open the URL printed by Vite (default: `http://127.0.0.1:5173`).
 
 - **Required column:** `text`
 - **Optional columns:** `review_id`, `date` (`YYYY-MM-DD`), `theme`, `sentiment` (extra columns are preserved and visible in the Review Explorer detail drawer).
-- **Supported themes:** `late_delivery`, `cold_food`, `wrong_item`, `rude_staff`, `price`, `app_issue`, `other`
+- **Supported themes (canonical taxonomy preserved from `data/generate.py`):** `late_delivery`, `cold_food`, `wrong_item`, `rude_staff`, `price`, `app_issue`, `other`
+  - `app_issue` includes app crashes/freezes, saved-address loss, payment deductions/failures, and refund delays/failures (matching `data/generate.py`).
+  - `rude_staff` includes rude or dismissive delivery partners, restaurant employees, and customer support agents.
+  - `price` includes high prices, hidden fees, poor value, and insufficient portion size.
+  - `other` includes general praise, neutral feedback, food-quality defects, and leaking packaging.
 - **Supported sentiments:** `positive`, `negative`, `neutral`
 - **Label policy:** Rows containing both a valid `theme` and `sentiment` keep their original values (`source_label`). Missing or invalid labels are predicted by the Python classifier (`predicted`).
 - **Storage policy:** Uploads are stored **temporarily in backend memory only**. They never overwrite `data/reviews.csv` and are cleared when the backend restarts or after TTL expiry.
@@ -194,6 +201,7 @@ Open the URL printed by Vite (default: `http://127.0.0.1:5173`).
 | `DELETE` | `/api/datasets/{dataset_id}` | Remove a temporary uploaded dataset |
 | `GET` | `/api/analytics/overview` | Active-dataset KPIs, charts, and recent reviews |
 | `GET` | `/api/reviews` | Search, filter, and paginate active-dataset reviews |
+| `GET` | `/api/reviews/export` | Download filtered active-dataset classified reviews as CSV |
 | `POST` | `/api/classify` | Classify a single review string |
 | `GET` | `/api/reports/weekly?week_start=YYYY-MM-DD` | 7-day top-3 complaint report |
 | `GET` | `/api/model/info` | Model spec, measured metrics, and limitations |
@@ -213,20 +221,22 @@ Content-Type: application/json
   "normalized_text": "aaj khana achha nahi tha",
   "theme": "other",
   "sentiment": "negative",
-  "theme_confidence": 0.293,
-  "sentiment_confidence": 0.665,
+  "secondary_themes": [],
+  "is_mixed_sentiment": false,
+  "theme_confidence": 0.281,
+  "sentiment_confidence": 0.664,
   "needs_review": true,
   "prediction_source": "ml_with_context",
   "evidence": ["General negative phrasing without an active specific complaint theme."],
   "script": "latin",
-  "model_version": "tfidf-word-char-lr-v7"
+  "model_version": "tfidf-word-char-calsvc-v9"
 }
 ```
 
 ## Running Tests & Build
 
 ```powershell
-# Backend & classifier tests (from project root — 34 tests)
+# Backend & classifier tests (from project root — 142 tests)
 python -m pytest -q
 
 # Legacy CLI weekly report (from project root)
@@ -241,7 +251,7 @@ npm run build
 ## Troubleshooting
 
 - **Backend unreachable banner on initial load:** FastAPI takes a few seconds on startup to import `scikit-learn`/`pandas`, fit the TF-IDF model, and classify the 872 unlabelled rows. Use `.\start.ps1` (which waits for `/api/health` before launching Vite), or click **Retry** / refresh once the backend prints it is listening on port `8000`.
-- **Seeing an older `model_version` badge after code edits:** Press `Ctrl+C` and re-run `.\start.ps1` so Uvicorn restarts cleanly with the latest `reviews/classifier.py` (expected badge: `tfidf-word-char-lr-v7`).
+- **Seeing an older `model_version` badge after code edits:** Press `Ctrl+C` and re-run `.\start.ps1` so Uvicorn restarts cleanly with the latest `reviews/classifier.py` (expected badge: `tfidf-word-char-calsvc-v9`).
 - **CSV upload rejected:** Confirm the file is `.csv`, UTF-8 encoded, non-empty, under 5 MB / 10,000 rows, and contains a `text` column.
 - **Module collision with legacy `app.py`:** Start Uvicorn from the `backend/` directory (`cd backend && uvicorn app.main:app --reload`).
 - **Port already in use:** Pass `--port 8001` to Uvicorn and update `VITE_API_BASE_URL` in `frontend/.env`.

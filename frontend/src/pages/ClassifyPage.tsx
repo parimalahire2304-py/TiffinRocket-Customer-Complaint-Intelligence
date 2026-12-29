@@ -9,19 +9,19 @@ import { formatConfidence } from '../utils/format';
 const MAX_LENGTH = 2000;
 
 const EXAMPLE_REVIEWS = [
+  { label: 'Mixed (EN) — tasty food, late delivery', text: 'Food was tasty, but delivery was very late.' },
+  { label: 'Mixed (HI) — good food, late delivery', text: 'खाना बहुत अच्छा था, लेकिन डिलीवरी बहुत देर से हुई।' },
+  { label: 'Multi-theme — cold, late, rude rider', text: 'The food was cold, the delivery was late, and the rider behaved rudely.' },
   { label: 'Hinglish — general negative (negated praise)', text: 'aaj khaana aacha nhi tha.' },
   { label: 'Hinglish — late delivery inquiry', text: 'kitna time ho gaya hai.mera order kider hai.' },
-  { label: 'English — cold food', text: 'The biryani arrived ice cold and the naan was hard.' },
-  { label: 'English — sarcasm with late delivery', text: 'Great, only 90 minutes late for lunch!' },
   { label: 'Hinglish — negated cold food', text: 'Khana bilkul thanda nahi tha, ekdum garam aaya.' },
-  { label: 'Devanagari Hindi — wrong order', text: 'मैंने वेज थाली मंगवाई थी लेकिन गलत ऑर्डर आ गया।' },
   { label: 'English — app issue', text: 'App crashed during payment and money got deducted.' },
 ];
 
 const SOURCE_LABELS: Record<ClassifyResponse['prediction_source'], string> = {
-  ml_model: 'Word + Char TF-IDF Logistic Regression',
-  ml_with_context: 'ML model + narrow context safeguard',
-  devanagari_rule: 'Devanagari phrase fallback rule',
+  ml_model: 'Word + Char TF-IDF Calibrated LinearSVC',
+  ml_with_context: 'Calibrated LinearSVC + negative-first clause engine',
+  devanagari_rule: 'Devanagari clause-aware pattern engine',
 };
 
 export function ClassifyPage() {
@@ -215,11 +215,30 @@ export function ClassifyPage() {
                 </div>
               </div>
 
+              {result.is_mixed_sentiment && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+                  <strong className="font-semibold">Mixed sentiment detected:</strong> positive phrasing and a negative experience appeared together. Negative-first priority selected the primary complaint.
+                </div>
+              )}
+
+              {result.secondary_themes && result.secondary_themes.length > 0 && (
+                <div className="rounded-lg border border-[#E7E5DF] bg-[#FAF9F6] p-3 space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    Secondary complaint theme{result.secondary_themes.length > 1 ? 's' : ''}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {result.secondary_themes.map((sec) => (
+                      <ThemeBadge key={sec} theme={sec} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {result.needs_review && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 flex items-start gap-2 text-xs text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
-                    Flagged for review: at least one uncalibrated Logistic Regression score fell below the triage threshold.
+                    Flagged for review: at least one calibrated probability score fell below the triage threshold.
                   </span>
                 </div>
               )}

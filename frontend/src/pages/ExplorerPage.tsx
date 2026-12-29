@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import { useActiveDataset } from '../hooks/useActiveDataset';
 import { LabelSourceBadge, SentimentBadge, ThemeBadge } from '../components/Badges';
@@ -120,8 +120,27 @@ export function ExplorerPage() {
           </p>
         </div>
         {data && (
-          <div className="text-xs font-medium text-[#64748B] tabular-nums">
-            Showing {data.items.length} of {data.total.toLocaleString()} matching review(s)
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-medium text-[#64748B] tabular-nums">
+              Showing {data.items.length} of {data.total.toLocaleString()} matching review(s)
+            </span>
+            <a
+              href={api.getReviewsExportUrl({
+                search,
+                theme,
+                sentiment,
+                script,
+                label_source: labelSource,
+                needs_review: needsReviewOnly ? true : null,
+                date_from: dateFrom,
+                date_to: dateTo,
+              })}
+              download
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#D6D3C9] text-[#0F172A] hover:bg-[#F3F2EE] transition-colors shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export CSV
+            </a>
           </div>
         )}
       </div>
@@ -321,7 +340,17 @@ export function ExplorerPage() {
                       <p className="line-clamp-2 text-[13px] leading-snug">{row.text}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <ThemeBadge theme={row.theme} />
+                      <div className="flex flex-wrap items-center gap-1">
+                        <ThemeBadge theme={row.theme} />
+                        {row.secondary_themes && row.secondary_themes.length > 0 && (
+                          <span
+                            title={`Secondary: ${row.secondary_themes.map(formatTheme).join(', ')}`}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F3F2EE] text-[#475569] border border-[#E7E5DF]"
+                          >
+                            +{row.secondary_themes.length}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <SentimentBadge sentiment={row.sentiment} />
@@ -360,6 +389,11 @@ export function ExplorerPage() {
                 <p className="text-sm text-[#0F172A] leading-snug line-clamp-3">{row.text}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <ThemeBadge theme={row.theme} />
+                  {row.secondary_themes && row.secondary_themes.length > 0 && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F3F2EE] text-[#475569] border border-[#E7E5DF]">
+                      +{row.secondary_themes.length} more
+                    </span>
+                  )}
                   <SentimentBadge sentiment={row.sentiment} />
                 </div>
               </button>
@@ -437,7 +471,25 @@ export function ExplorerPage() {
               <ThemeBadge theme={selected.theme} />
               <SentimentBadge sentiment={selected.sentiment} />
               <LabelSourceBadge source={selected.label_source} />
+              {selected.is_mixed_sentiment && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-800 border border-rose-200">
+                  Mixed review · negative prioritized
+                </span>
+              )}
             </div>
+
+            {selected.secondary_themes && selected.secondary_themes.length > 0 && (
+              <div className="rounded-lg border border-[#E7E5DF] bg-[#FAF9F6] p-3 space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  Secondary complaint themes
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {selected.secondary_themes.map((sec) => (
+                    <ThemeBadge key={sec} theme={sec} />
+                  ))}
+                </div>
+              </div>
+            )}
 
             <dl className="divide-y divide-[#EFECE6] text-sm border-t border-b border-[#EFECE6]">
               <DetailRow label="Date" value={selected.date || '—'} />

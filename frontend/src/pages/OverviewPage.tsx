@@ -177,7 +177,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                 {overview.needs_review_eligible_count.toLocaleString()}
               </span>{' '}
               model-predicted reviews fall below the {Math.round(overview.low_confidence_threshold * 100)}%
-              uncalibrated score threshold and are flagged for human review.
+              calibrated probability threshold and are flagged for human review.
             </div>
           </div>
           <button
@@ -310,6 +310,29 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
           </div>
         </div>
       </section>
+
+      {/* Script / Language Distribution */}
+      {overview.script_distribution && overview.script_distribution.length > 0 && (
+        <section className="rounded-xl border border-[#E7E5DF] bg-white p-5" aria-label="Script and language distribution">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-[#0F172A]">Script / Language Distribution</h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Detected script composition of the active dataset (Latin includes English, Roman Hindi, and Hinglish)
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {overview.script_distribution.map((sc) => (
+              <div key={sc.label} className="rounded-lg border border-[#EFECE6] bg-[#FAF9F6] px-3.5 py-2.5">
+                <div className="text-xs font-medium text-[#475569] capitalize">{sc.label}</div>
+                <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
+                  <span className="text-lg font-bold text-[#0F172A]">{sc.count.toLocaleString()}</span>
+                  <span className="text-xs text-[#64748B]">{sc.percentage.toFixed(1)}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Daily Trend Chart */}
       {overview.daily_volume.length > 0 && (

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime
+import csv
+import io
 from typing import Optional
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 
 from reviews.classifier import MODEL_VERSION, classify_detailed, get_model_info
 
@@ -56,25 +59,39 @@ _MEASURED_EVALUATION = {
             },
             {
                 "name": "Word+Char TF-IDF + LogisticRegression (C=3.0)",
-                "theme_accuracy": 0.907,
-                "theme_macro_f1": 0.896,
+                "theme_accuracy": 0.900,
+                "theme_macro_f1": 0.885,
                 "sentiment_accuracy": 0.887,
                 "sentiment_macro_f1": 0.839,
             },
             {
-                "name": "Active Pipeline (Word+Char LR + stopword filter + v7 pattern engine)",
+                "name": "Previous Hybrid Pipeline (v8, LR)",
+                "theme_accuracy": 0.927,
+                "theme_macro_f1": 0.915,
+                "sentiment_accuracy": 0.893,
+                "sentiment_macro_f1": 0.846,
+            },
+            {
+                "name": "Pure Calibrated LinearSVC (C=0.5, sigmoid)",
                 "theme_accuracy": 0.907,
-                "theme_macro_f1": 0.898,
-                "sentiment_accuracy": 0.853,
-                "sentiment_macro_f1": 0.786,
+                "theme_macro_f1": 0.900,
+                "sentiment_accuracy": 0.880,
+                "sentiment_macro_f1": 0.832,
+            },
+            {
+                "name": "Active Pipeline (v9 Calibrated LinearSVC + multilingual clause engine)",
+                "theme_accuracy": 0.920,
+                "theme_macro_f1": 0.912,
+                "sentiment_accuracy": 0.893,
+                "sentiment_macro_f1": 0.846,
             },
         ],
         "confidence_triage": {
             "threshold": 0.55,
-            "low_confidence_rows": 44,
-            "low_confidence_theme_accuracy": 0.841,
-            "high_confidence_rows": 106,
-            "high_confidence_theme_accuracy": 0.934,
+            "low_confidence_rows": 25,
+            "low_confidence_theme_accuracy": 0.840,
+            "high_confidence_rows": 125,
+            "high_confidence_theme_accuracy": 0.936,
         },
     },
     "unseen_challenge_set": {
@@ -202,6 +219,61 @@ def list_reviews(
     )
 
 
+@router.get("/reviews/export")
+def export_classified_reviews(
+    search: str = Query("", max_length=200),
+    theme: str = Query(""),
+    sentiment: str = Query(""),
+    script: str = Query(""),
+    label_source: str = Query(""),
+    needs_review: Optional[bool] = Query(None),
+    date_from: str = Query(""),
+    date_to: str = Query(""),
+) -> StreamingResponse:
+    store = get_dataset_store()
+    active = store.get_active()
+    result = query_reviews(
+        active,
+        search=search,
+        theme=theme,
+        sentiment=sentiment,
+        script=script,
+        label_source=label_source,
+        needs_review=needs_review,
+        date_from=date_from,
+        date_to=date_to,
+        page=1,
+        page_size=max(1, len(active.enriched_rows)),
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "review_id", "date", "text", "theme", "secondary_themes", "sentiment",
+        "is_mixed_sentiment", "script", "label_source", "prediction_source",
+        "theme_confidence", "sentiment_confidence", "needs_review",
+    ])
+    for row in result["items"]:
+        writer.writerow([
+            row["review_id"],
+            row["date"],
+            row["text"],
+            row["theme"],
+            ";".join(row.get("secondary_themes") or []),
+            row["sentiment"],
+            row.get("is_mixed_sentiment", False),
+            row.get("script", "unknown"),
+            row["label_source"],
+            row.get("prediction_source") or "",
+            row["theme_confidence"] if row["theme_confidence"] is not None else "",
+            row["sentiment_confidence"] if row["sentiment_confidence"] is not None else "",
+            row["needs_review"],
+        ])
+    buf.seek(0)
+    safe_name = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in active.name)
+    headers = {"Content-Disposition": f'attachment; filename="tiffinrocket-classified-{safe_name}.csv"'}
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv; charset=utf-8", headers=headers)
+
+
 @router.post("/classify", response_model=ClassifyResponse)
 def classify_single_review(payload: ClassifyRequest) -> dict:
     text = payload.text.strip()
@@ -221,6 +293,8 @@ def classify_single_review(payload: ClassifyRequest) -> dict:
         "normalized_text": res["normalized_text"],
         "theme": res["theme"],
         "sentiment": res["sentiment"],
+        "secondary_themes": res.get("secondary_themes", []),
+        "is_mixed_sentiment": bool(res.get("is_mixed_sentiment", False)),
         "theme_confidence": res["theme_confidence"],
         "sentiment_confidence": res["sentiment_confidence"],
         "needs_review": res["needs_review"],
@@ -255,10 +329,11 @@ def model_info() -> dict:
         **info,
         "evaluation": _MEASURED_EVALUATION,
         "limitations": [
-            "The starter labelled dataset (600 rows) contains no Devanagari Hindi examples, so Devanagari classification relies on a narrow phrase rule dictionary and will miss unseen Devanagari phrasings.",
+            "The starter labelled dataset (600 rows) contains no Devanagari Hindi examples, so Devanagari classification relies on a clause-aware pattern engine rather than learned Devanagari weights and may miss unseen Devanagari phrasings.",
+            "TF-IDF + LinearSVC uses n-gram features and does not perform full semantic reasoning across arbitrary unseen metaphors or world knowledge.",
             "Complex sarcasm without familiar framing patterns can still be misclassified as positive or neutral.",
-            "Very short or ambiguous reviews may yield low Logistic Regression confidence scores and should be triaged manually.",
-            "Source dataset labels were annotated heuristically and include minor label noise.",
-            "Logistic Regression probability scores are uncalibrated and intended only for relative review triage, not guaranteed accuracy.",
+            "Very short or ambiguous reviews may yield low calibrated probability scores and should be triaged manually.",
+            "Source dataset labels were annotated heuristically (~63.7% negative skew) and include minor label noise.",
+            "In the canonical 7-theme taxonomy (from data/generate.py), payment deductions and refund delays map to app_issue, employee/support/rider rudeness maps to rude_staff, portion size maps to price, and food-quality or packaging defects map to other.",
         ],
     }

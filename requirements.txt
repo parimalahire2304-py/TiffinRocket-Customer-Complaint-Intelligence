@@ -1,6 +1,5 @@
 pytest
 scikit-learn
-pandas
 numpy
 fastapi
 uvicorn

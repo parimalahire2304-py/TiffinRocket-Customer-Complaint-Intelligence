@@ -69,6 +69,8 @@ export interface ClassifyResponse {
   normalized_text: string;
   theme: ThemeLabel;
   sentiment: SentimentLabel;
+  secondary_themes: ThemeLabel[];
+  is_mixed_sentiment: boolean;
   theme_confidence: number | null;
   sentiment_confidence: number | null;
   needs_review: boolean;
@@ -98,6 +100,8 @@ export interface ReviewItem {
   text: string;
   theme: ThemeLabel;
   sentiment: SentimentLabel;
+  secondary_themes?: ThemeLabel[];
+  is_mixed_sentiment?: boolean;
   label_source: 'source_label' | 'predicted';
   theme_confidence: number | null;
   sentiment_confidence: number | null;
@@ -123,6 +127,7 @@ export interface OverviewResponse {
   predicted_count: number;
   sentiment_distribution: DistributionItem[];
   theme_distribution: DistributionItem[];
+  script_distribution?: DistributionItem[];
   daily_volume: DailyVolumeItem[];
   recent_reviews: ReviewItem[];
   available_dates: string[];

@@ -57,6 +57,8 @@ class ClassifyResponse(BaseModel):
     normalized_text: str
     theme: str
     sentiment: str
+    secondary_themes: list[str] = Field(default_factory=list)
+    is_mixed_sentiment: bool = False
     theme_confidence: float | None
     sentiment_confidence: float | None
     needs_review: bool
@@ -86,6 +88,8 @@ class ReviewItem(BaseModel):
     text: str
     theme: str
     sentiment: str
+    secondary_themes: list[str] = Field(default_factory=list)
+    is_mixed_sentiment: bool = False
     label_source: Literal["source_label", "predicted"]
     theme_confidence: float | None = None
     sentiment_confidence: float | None = None
@@ -111,6 +115,7 @@ class OverviewResponse(BaseModel):
     predicted_count: int
     sentiment_distribution: list[DistributionItem]
     theme_distribution: list[DistributionItem]
+    script_distribution: list[DistributionItem] = Field(default_factory=list)
     daily_volume: list[DailyVolumeItem]
     recent_reviews: list[ReviewItem]
     available_dates: list[str]

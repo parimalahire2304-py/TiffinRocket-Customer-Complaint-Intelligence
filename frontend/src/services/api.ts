@@ -112,6 +112,22 @@ export const api = {
     return request<ReviewsPageResponse>(`/api/reviews${qs ? `?${qs}` : ''}`);
   },
 
+  getReviewsExportUrl: (query: ReviewsQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.search) params.set('search', query.search);
+    if (query.theme && query.theme !== 'all') params.set('theme', query.theme);
+    if (query.sentiment && query.sentiment !== 'all') params.set('sentiment', query.sentiment);
+    if (query.script && query.script !== 'all') params.set('script', query.script);
+    if (query.label_source && query.label_source !== 'all') params.set('label_source', query.label_source);
+    if (query.needs_review !== null && query.needs_review !== undefined) {
+      params.set('needs_review', String(query.needs_review));
+    }
+    if (query.date_from) params.set('date_from', query.date_from);
+    if (query.date_to) params.set('date_to', query.date_to);
+    const qs = params.toString();
+    return `${API_BASE_URL}/api/reviews/export${qs ? `?${qs}` : ''}`;
+  },
+
   classify: (text: string) =>
     request<ClassifyResponse>('/api/classify', {
       method: 'POST',
