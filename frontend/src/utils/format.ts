@@ -47,6 +47,13 @@ export const SENTIMENT_META: Record<
   },
 };
 
+export const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#FFFFFF',
+  borderColor: '#E7E5DF',
+  borderRadius: '10px',
+  fontSize: '12px',
+};
+
 export function formatTheme(theme: string): string {
   return THEME_LABELS[theme as ThemeLabel] ?? theme.replace(/_/g, ' ');
 }

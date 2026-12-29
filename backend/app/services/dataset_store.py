@@ -275,6 +275,34 @@ class DatasetStore:
             for ds in non_default[: len(non_default) - MAX_UPLOADED_DATASETS + 1]:
                 self._datasets.pop(ds.dataset_id, None)
 
+    def _build_row(
+        self,
+        idx: int,
+        raw: dict[str, str],
+        *,
+        theme: str,
+        sentiment: str,
+        label_source: str,
+        extra: dict[str, str],
+        pred: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "review_id": raw.get("review_id") or f"R{idx + 1:05d}",
+            "date": raw.get("date", ""),
+            "text": raw.get("text", ""),
+            "theme": theme,
+            "sentiment": sentiment,
+            "secondary_themes": pred.get("secondary_themes", []) if pred else [],
+            "is_mixed_sentiment": bool(pred.get("is_mixed_sentiment", False)) if pred else False,
+            "label_source": label_source,
+            "theme_confidence": pred["theme_confidence"] if pred else None,
+            "sentiment_confidence": pred["sentiment_confidence"] if pred else None,
+            "needs_review": pred["needs_review"] if pred else False,
+            "prediction_source": pred["prediction_source"] if pred else None,
+            "script": pred["script"] if pred else detect_script(raw.get("text", "")),
+            "extra": extra,
+        }
+
     def _ensure_classified(self, ds: StoredDataset) -> None:
         if ds.classified and ds.classified_model_version == MODEL_VERSION:
             return
@@ -306,41 +334,23 @@ class DatasetStore:
 
             if has_both:
                 source_labelled += 1
-                enriched.append({
-                    "review_id": raw.get("review_id") or f"R{idx + 1:05d}",
-                    "date": raw.get("date", ""),
-                    "text": raw.get("text", ""),
-                    "theme": src_theme,
-                    "sentiment": src_sent,
-                    "secondary_themes": [],
-                    "is_mixed_sentiment": False,
-                    "label_source": "source_label",
-                    "theme_confidence": None,
-                    "sentiment_confidence": None,
-                    "needs_review": False,
-                    "prediction_source": None,
-                    "script": detect_script(raw.get("text", "")),
-                    "extra": extra,
-                })
+                enriched.append(
+                    self._build_row(
+                        idx, raw, theme=src_theme, sentiment=src_sent,
+                        label_source="source_label", extra=extra,
+                    )
+                )
             else:
                 predicted += 1
                 pred = preds_map[idx]
-                enriched.append({
-                    "review_id": raw.get("review_id") or f"R{idx + 1:05d}",
-                    "date": raw.get("date", ""),
-                    "text": raw.get("text", ""),
-                    "theme": src_theme if src_theme in THEMES else pred["theme"],
-                    "sentiment": src_sent if src_sent in SENTIMENTS else pred["sentiment"],
-                    "secondary_themes": pred.get("secondary_themes", []),
-                    "is_mixed_sentiment": bool(pred.get("is_mixed_sentiment", False)),
-                    "label_source": "predicted",
-                    "theme_confidence": pred["theme_confidence"],
-                    "sentiment_confidence": pred["sentiment_confidence"],
-                    "needs_review": pred["needs_review"],
-                    "prediction_source": pred["prediction_source"],
-                    "script": pred["script"],
-                    "extra": extra,
-                })
+                enriched.append(
+                    self._build_row(
+                        idx, raw,
+                        theme=src_theme if src_theme in THEMES else pred["theme"],
+                        sentiment=src_sent if src_sent in SENTIMENTS else pred["sentiment"],
+                        label_source="predicted", extra=extra, pred=pred,
+                    )
+                )
 
         ds.enriched_rows = enriched
         ds.source_labelled_count = source_labelled

@@ -21,7 +21,8 @@
 | Previous Hybrid Pipeline (`tfidf-word-char-lr-v7`, train-only) | 0.907 | 0.898 | 0.853 | 0.786 |
 | Previous Hybrid Pipeline (`tfidf-word-char-lr-v8`, LR) | 0.927 | 0.915 | 0.893 | 0.846 |
 | Pure Calibrated LinearSVC (`C=0.5`, sigmoid) | 0.907 | 0.900 | 0.880 | 0.832 |
-| **Active Pipeline (`tfidf-word-char-calsvc-v9`, Calibrated LinearSVC + clause engine)** | **0.920** | **0.912** | **0.893** | **0.846** |
+| Previous Hybrid Pipeline (`tfidf-word-char-calsvc-v9`, Calibrated LinearSVC + clause engine) | 0.920 | 0.912 | 0.893 | 0.846 |
+| **Active Pipeline (`tfidf-word-char-calsvc-v10`, Calibrated LinearSVC + ownership/negation clause engine)** | **0.920** | **0.912** | **0.893** | **0.846** |
 
 *Progression across classifier versions (450 train / 150 val, no data leakage):*
 - **Starter Hybrid Context Engine (train-only):** theme `0.687` (`0.658` F1), sentiment `0.860` (`0.796` F1) — broad sarcasm and polarity overrides discarded ML complaint themes.
@@ -35,7 +36,46 @@
   - 5-fold CV (train, `n=450`): LinearSVC outperformed LR (`0.838` vs `0.813` theme macro-F1; `0.828` vs `0.815` sentiment macro-F1).
   - Calibration log-loss (held-out, `n=150`): Theme **`0.577` → `0.457`** (`-21%`), Sentiment **`0.397` → `0.368`** (`-7%`).
   - Held-out triage (`< 0.55`): dropped from `44/150` false-alarm reviews (`v8`) to **`25/150`** (`v9`), with `>= 0.55` accuracy **`0.936` theme / `0.904` sentiment**.
-  - Multilingual regression dataset (`tests/multilingual_regression_dataset.csv`, `n=52`): **`52/52`** sentiment & theme after fixing Devanagari `आया → आई` normalization consistency.
+  - Multilingual regression dataset (`tests/multilingual_regression_dataset.csv`, `n=52` at `v9`): **`52/52`** sentiment & theme after fixing Devanagari `आया → आई` normalization consistency.
+- **`v10` (generalized wrong-recipient / negated-ownership engine across English, Hinglish, Roman Hindi, Devanagari Hindi & code-mixed clauses; `galat/wrong <noun> nahi` negation fix; `mat` imperative negation & `"jaldi bhej do"` request neutral handling; dataset mislabel audit):**
+  - Audit on 23 ownership/negation/`mat` cases improved from **`10/23` (`v9`) → `23/23` (`v10`)** (including `"Khana garam tha, bas order mera nahi tha."` → `wrong_item / negative`, `"Koi galat order nahi tha, sab sahi mila."` → `other / positive`, and `"Order cancel mat karo, jaldi bhej do."` → `other / neutral`).
+  - Held-out `n=150` validation (`random_state=42`, stratified by theme): **0 prediction diffs vs. `v9`** — Theme **`0.920` (`0.912` macro-F1)**, Sentiment **`0.893` (`0.846` macro-F1)**; triage split (`<0.55`, 25/150) joint accuracy `17/25 (68.0%)`, high-confidence (`>=0.55`, 125/150) joint accuracy `108/125 (86.4%)`.
+  - Feature & model ablation (pure ML, `n=150`): `word_char+calsvc+bal` achieved **`0.900` theme macro-F1 (`0.457` log-loss)** and **`0.832` sentiment macro-F1 (`0.368` log-loss)** vs. `word_char+lr+bal` (`0.880` / `0.577` theme, `0.839` / `0.397` sentiment), `word+calsvc+bal` (`0.886` / `0.474` theme), and `char+calsvc+bal` (`0.864` / `0.509` theme, `0.862` / `0.375` sentiment).
+  - Dataset quality audit (`data/reviews.csv`, 1,472 rows): 600 labelled (both fields), 872 missing both, **0 missing only one**; 3.9:1 theme imbalance (`other=191` vs. `price=49`); 63.7% negative sentiment skew; **10 positive-labelled rows on complaint themes** (e.g., `R00418`, `R00437`, `R01020`, `R01109`, `R01348`) confirmed as synthetic starter-dataset label noise (left unmodified).
+  - Fresh blind 12-case check written after `v10` edits (before expanding the noun slot for `kisi dusre customer ka`): **`11/12`** — the sole miss was subsequently generalized with an optional recipient-noun slot (`customer|person|aadmi|insaan|ghar|flat`).
+  - Expanded regression suites: `tests/multilingual_regression_dataset.csv` (`MR001–MR064`, `n=64`) and `tests/test_contextual_regressions.py` (`63` cases).
+
+### `v10` Held-Out Confusion Matrices (`n = 150`, leak-free hybrid)
+
+- **Theme** (rows = true, cols = pred; order = `late_delivery, cold_food, wrong_item, rude_staff, price, app_issue, other`):
+  - `late_delivery`: `[16, 0, 1, 0, 0, 0, 0]`
+  - `cold_food`: `[0, 19, 0, 0, 0, 0, 2]`
+  - `wrong_item`: `[2, 1, 15, 1, 0, 0, 0]`
+  - `rude_staff`: `[0, 0, 0, 16, 0, 0, 0]`
+  - `price`: `[0, 1, 0, 0, 10, 0, 1]`
+  - `app_issue`: `[0, 0, 1, 0, 0, 14, 2]`
+  - `other`: `[0, 0, 0, 0, 0, 0, 48]`
+- **Sentiment** (rows = true, cols = pred; order = `positive, negative, neutral`):
+  - `positive`: `[22, 1, 1]`
+  - `negative`: `[1, 93, 3]`
+  - `neutral`: `[4, 6, 19]`
+
+### `v10` Feature & Model Ablation (Pure ML, `n = 150`, held-out)
+
+| Config | Theme Acc | Theme P | Theme R | Theme F1 | Theme LL | Sent Acc | Sent P | Sent R | Sent F1 | Sent LL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `word+lr+bal` | 0.893 | 0.875 | 0.876 | 0.874 | 0.756 | 0.853 | 0.786 | 0.781 | 0.783 | 0.476 |
+| `word+lr+unbal` | 0.887 | 0.907 | 0.852 | 0.873 | 0.717 | 0.833 | 0.781 | 0.734 | 0.754 | 0.445 |
+| `word+calsvc+bal` | 0.900 | 0.885 | 0.888 | 0.886 | 0.474 | 0.853 | 0.797 | 0.784 | 0.789 | 0.397 |
+| `word+calsvc+unbal` | 0.900 | 0.885 | 0.888 | 0.886 | 0.473 | 0.853 | 0.797 | 0.784 | 0.789 | 0.401 |
+| `char+lr+bal` | 0.887 | 0.880 | 0.873 | 0.875 | 0.717 | 0.880 | 0.825 | 0.847 | 0.831 | 0.440 |
+| `char+lr+unbal` | 0.867 | 0.882 | 0.830 | 0.850 | 0.683 | 0.893 | 0.874 | 0.825 | 0.840 | 0.406 |
+| `char+calsvc+bal` | 0.880 | 0.876 | 0.856 | 0.864 | 0.509 | 0.907 | 0.875 | 0.859 | 0.862 | 0.375 |
+| `char+calsvc+unbal` | 0.880 | 0.876 | 0.856 | 0.864 | 0.509 | 0.900 | 0.863 | 0.855 | 0.856 | 0.377 |
+| `word_char+lr+bal` | 0.893 | 0.887 | 0.874 | 0.880 | 0.577 | 0.887 | 0.834 | 0.848 | 0.839 | 0.397 |
+| `word_char+lr+unbal` | 0.907 | 0.922 | 0.881 | 0.895 | 0.555 | 0.873 | 0.832 | 0.804 | 0.814 | 0.381 |
+| `word_char+calsvc+bal` | 0.907 | 0.909 | 0.893 | 0.900 | 0.457 | 0.880 | 0.835 | 0.837 | 0.832 | 0.368 |
+| `word_char+calsvc+unbal` | 0.907 | 0.909 | 0.893 | 0.900 | 0.455 | 0.887 | 0.841 | 0.851 | 0.841 | 0.370 |
 
 ### Truly Blind Paraphrase Checks (`BLIND-10` & `BLIND-12`)
 
@@ -110,7 +150,7 @@ All regression suites below are kept separate from `data/reviews.csv` training d
 
 
 
-- **Contextual negative-first & multilingual regression suite (`tests/test_contextual_regressions.py`, 52 examples):** Covers positive→negative, negative→positive, multi-complaint primary + `secondary_themes`, English, Hinglish, Devanagari Hindi, code-mixed sentences, negation/disambiguation (`forgot my order` vs. `forgot to pack my raita`, `not worth the money`), isolated-keyword traps (`app`, `rider`, `food`, `money`, `staff`), and pure positive/neutral reviews — **52 / 52 passing** in `pytest`.
+- **Contextual negative-first & multilingual regression suite (`tests/test_contextual_regressions.py`, 63 examples):** Covers positive→negative, negative→positive, multi-complaint primary + `secondary_themes`, English, Hinglish, Devanagari Hindi, code-mixed sentences, ownership mismatch (`"Khana garam tha, bas order mera nahi tha."`), negation/disambiguation (`forgot my order` vs. `forgot to pack my raita`, `koi galat order nahi tha`, `not worth the money`), `mat` imperative neutral requests, isolated-keyword traps (`app`, `rider`, `food`, `money`, `staff`), and pure positive/neutral reviews.
 
 ## 6. Where It Goes Wrong (Known Limitations)
 

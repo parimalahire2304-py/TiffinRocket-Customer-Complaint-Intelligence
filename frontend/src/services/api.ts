@@ -57,6 +57,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+function buildReviewsQueryParams(query: ReviewsQuery, includePagination: boolean): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.search) params.set('search', query.search);
+  if (query.theme && query.theme !== 'all') params.set('theme', query.theme);
+  if (query.sentiment && query.sentiment !== 'all') params.set('sentiment', query.sentiment);
+  if (query.script && query.script !== 'all') params.set('script', query.script);
+  if (query.label_source && query.label_source !== 'all') params.set('label_source', query.label_source);
+  if (query.needs_review !== null && query.needs_review !== undefined) {
+    params.set('needs_review', String(query.needs_review));
+  }
+  if (query.date_from) params.set('date_from', query.date_from);
+  if (query.date_to) params.set('date_to', query.date_to);
+  if (includePagination) {
+    if (query.page) params.set('page', String(query.page));
+    if (query.page_size) params.set('page_size', String(query.page_size));
+    if (query.sort_by) params.set('sort_by', query.sort_by);
+    if (query.sort_dir) params.set('sort_dir', query.sort_dir);
+  }
+  return params;
+}
+
 export const api = {
   health: () => request<HealthResponse>('/api/health'),
 
@@ -93,38 +114,12 @@ export const api = {
   getOverview: () => request<OverviewResponse>('/api/analytics/overview'),
 
   getReviews: (query: ReviewsQuery = {}) => {
-    const params = new URLSearchParams();
-    if (query.search) params.set('search', query.search);
-    if (query.theme && query.theme !== 'all') params.set('theme', query.theme);
-    if (query.sentiment && query.sentiment !== 'all') params.set('sentiment', query.sentiment);
-    if (query.script && query.script !== 'all') params.set('script', query.script);
-    if (query.label_source && query.label_source !== 'all') params.set('label_source', query.label_source);
-    if (query.needs_review !== null && query.needs_review !== undefined) {
-      params.set('needs_review', String(query.needs_review));
-    }
-    if (query.date_from) params.set('date_from', query.date_from);
-    if (query.date_to) params.set('date_to', query.date_to);
-    if (query.page) params.set('page', String(query.page));
-    if (query.page_size) params.set('page_size', String(query.page_size));
-    if (query.sort_by) params.set('sort_by', query.sort_by);
-    if (query.sort_dir) params.set('sort_dir', query.sort_dir);
-    const qs = params.toString();
+    const qs = buildReviewsQueryParams(query, true).toString();
     return request<ReviewsPageResponse>(`/api/reviews${qs ? `?${qs}` : ''}`);
   },
 
   getReviewsExportUrl: (query: ReviewsQuery = {}) => {
-    const params = new URLSearchParams();
-    if (query.search) params.set('search', query.search);
-    if (query.theme && query.theme !== 'all') params.set('theme', query.theme);
-    if (query.sentiment && query.sentiment !== 'all') params.set('sentiment', query.sentiment);
-    if (query.script && query.script !== 'all') params.set('script', query.script);
-    if (query.label_source && query.label_source !== 'all') params.set('label_source', query.label_source);
-    if (query.needs_review !== null && query.needs_review !== undefined) {
-      params.set('needs_review', String(query.needs_review));
-    }
-    if (query.date_from) params.set('date_from', query.date_from);
-    if (query.date_to) params.set('date_to', query.date_to);
-    const qs = params.toString();
+    const qs = buildReviewsQueryParams(query, false).toString();
     return `${API_BASE_URL}/api/reviews/export${qs ? `?${qs}` : ''}`;
   },
 

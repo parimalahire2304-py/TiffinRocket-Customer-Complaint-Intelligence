@@ -24,7 +24,7 @@ from ..schemas.api import (
     UploadPreviewResponse,
     WeeklyReportResponse,
 )
-from ..services.analytics import build_overview, build_weekly_report, query_reviews
+from ..services.analytics import build_overview, build_weekly_report, filter_and_sort_reviews, query_reviews
 from ..services.dataset_store import (
     DEFAULT_DATASET_ID,
     DatasetNotFoundError,
@@ -79,7 +79,14 @@ _MEASURED_EVALUATION = {
                 "sentiment_macro_f1": 0.832,
             },
             {
-                "name": "Active Pipeline (v9 Calibrated LinearSVC + multilingual clause engine)",
+                "name": "Previous Hybrid Pipeline (v9 Calibrated LinearSVC + clause engine)",
+                "theme_accuracy": 0.920,
+                "theme_macro_f1": 0.912,
+                "sentiment_accuracy": 0.893,
+                "sentiment_macro_f1": 0.846,
+            },
+            {
+                "name": "Active Pipeline (v10 Calibrated LinearSVC + ownership/negation clause engine)",
                 "theme_accuracy": 0.920,
                 "theme_macro_f1": 0.912,
                 "sentiment_accuracy": 0.893,
@@ -232,7 +239,7 @@ def export_classified_reviews(
 ) -> StreamingResponse:
     store = get_dataset_store()
     active = store.get_active()
-    result = query_reviews(
+    rows = filter_and_sort_reviews(
         active,
         search=search,
         theme=theme,
@@ -242,8 +249,6 @@ def export_classified_reviews(
         needs_review=needs_review,
         date_from=date_from,
         date_to=date_to,
-        page=1,
-        page_size=max(1, len(active.enriched_rows)),
     )
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -252,7 +257,7 @@ def export_classified_reviews(
         "is_mixed_sentiment", "script", "label_source", "prediction_source",
         "theme_confidence", "sentiment_confidence", "needs_review",
     ])
-    for row in result["items"]:
+    for row in rows:
         writer.writerow([
             row["review_id"],
             row["date"],

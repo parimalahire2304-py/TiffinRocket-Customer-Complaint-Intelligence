@@ -186,33 +186,12 @@ export function ClassifyPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-[#E7E5DF] p-3.5 space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    Theme
-                  </div>
+                <PredictionMetricCard label="Theme" score={result.theme_confidence}>
                   <ThemeBadge theme={result.theme} />
-                  {result.theme_confidence !== null ? (
-                    <div className="text-xs text-[#64748B] tabular-nums">
-                      Score: <strong className="text-[#0F172A]">{formatConfidence(result.theme_confidence)}</strong>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[#64748B]">Rule-based (no ML score)</div>
-                  )}
-                </div>
-
-                <div className="rounded-lg border border-[#E7E5DF] p-3.5 space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    Sentiment
-                  </div>
+                </PredictionMetricCard>
+                <PredictionMetricCard label="Sentiment" score={result.sentiment_confidence}>
                   <SentimentBadge sentiment={result.sentiment} />
-                  {result.sentiment_confidence !== null ? (
-                    <div className="text-xs text-[#64748B] tabular-nums">
-                      Score: <strong className="text-[#0F172A]">{formatConfidence(result.sentiment_confidence)}</strong>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[#64748B]">Rule-based (no ML score)</div>
-                  )}
-                </div>
+                </PredictionMetricCard>
               </div>
 
               {result.is_mixed_sentiment && (
@@ -290,6 +269,30 @@ export function ClassifyPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function PredictionMetricCard({
+  label,
+  score,
+  children,
+}: {
+  label: string;
+  score: number | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-[#E7E5DF] p-3.5 space-y-2">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">{label}</div>
+      {children}
+      {score !== null ? (
+        <div className="text-xs text-[#64748B] tabular-nums">
+          Score: <strong className="text-[#0F172A]">{formatConfidence(score)}</strong>
+        </div>
+      ) : (
+        <div className="text-xs text-[#64748B]">Rule-based (no ML score)</div>
+      )}
     </div>
   );
 }

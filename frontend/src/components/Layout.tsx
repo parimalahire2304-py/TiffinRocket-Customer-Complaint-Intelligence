@@ -51,26 +51,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activePage === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#EEF2FF] text-[#4338CA] ring-1 ring-inset ring-indigo-200/80'
-                    : 'text-[#475569] hover:bg-[#F5F4F0] hover:text-[#0F172A]'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          <NavButtonList activePage={activePage} onSelect={handleSelect} mobile={false} />
         </nav>
 
         {/* Active Dataset Status Footer */}
@@ -129,26 +110,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
               </button>
             </div>
             <nav className="flex-1 px-3 py-4 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activePage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelect(item.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#EEF2FF] text-[#4338CA]'
-                        : 'text-[#475569] hover:bg-[#F5F4F0] hover:text-[#0F172A]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+              <NavButtonList activePage={activePage} onSelect={handleSelect} mobile />
             </nav>
             {activeDataset && (
               <div className="p-4 border-t border-[#EFECE6] bg-[#FAF9F6] text-xs space-y-1">
@@ -257,5 +219,42 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
         </nav>
       </div>
     </div>
+  );
+}
+
+function NavButtonList({
+  activePage,
+  onSelect,
+  mobile,
+}: {
+  activePage: PageId;
+  onSelect: (page: PageId) => void;
+  mobile: boolean;
+}) {
+  return (
+    <>
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = activePage === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            aria-current={active ? 'page' : undefined}
+            className={`w-full flex items-center gap-3 px-3 ${mobile ? 'py-3' : 'py-2.5'} rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              active
+                ? mobile
+                  ? 'bg-[#EEF2FF] text-[#4338CA]'
+                  : 'bg-[#EEF2FF] text-[#4338CA] ring-1 ring-inset ring-indigo-200/80'
+                : 'text-[#475569] hover:bg-[#F5F4F0] hover:text-[#0F172A]'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </>
   );
 }

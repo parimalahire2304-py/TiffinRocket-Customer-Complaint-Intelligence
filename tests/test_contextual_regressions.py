@@ -33,6 +33,13 @@ POSITIVE_THEN_NEGATIVE_CASES = [
     ("Packaging was neat, however the biryani came ice cold.", "cold_food", "negative"),
     ("Biryani ka taste zabardast tha, par payment app pe double charge ho gaya.", "app_issue", "negative"),
     ("Driver bahut friendly tha, lekin dal ke badle chole bhej diye.", "wrong_item", "negative"),
+    ("Khana garam tha, bas order mera nahi tha.", "wrong_item", "negative"),
+    ("The food looked delicious, but it wasn't my order.", "wrong_item", "negative"),
+    ("Rider was polite, however this order is not mine.", "wrong_item", "negative"),
+    ("Delivery fast thi, magar kisi aur ka order de diya.", "wrong_item", "negative"),
+    ("खाना गरम था, बस ऑर्डर मेरा नहीं था।", "wrong_item", "negative"),
+    ("Food was fresh, लेकिन order मेरा नहीं था।", "wrong_item", "negative"),
+    ("Meal garam था, but yeh kisi aur ka order tha.", "wrong_item", "negative"),
 ]
 
 NEGATIVE_THEN_POSITIVE_CASES = [
@@ -67,6 +74,10 @@ NEGATION_AND_DISAMBIGUATION_CASES = [
     ("Delivery bilkul late nahi thi, time se pehle aa gayi.", "other", "positive"),
     ("The support agent wasn't rude; she resolved everything kindly.", "other", "positive"),
     ("The price wasn't unreasonable given the generous portion.", "other", "positive"),
+    ("Koi galat order nahi tha, sab sahi mila.", "other", "positive"),
+    ("Khana garam tha aur bilkul mera hi order aaya.", "other", "positive"),
+    ("This is definitely my order and everything is hot.", "other", "positive"),
+    ("Order cancel mat karo, jaldi bhej do.", "other", "neutral"),
     # Whole order forgotten vs partial item forgotten
     ("The kitchen forgot to pack my raita and chutney.", "wrong_item", "negative"),
     ("Not worth the money at all for such tiny portions.", "price", "negative"),

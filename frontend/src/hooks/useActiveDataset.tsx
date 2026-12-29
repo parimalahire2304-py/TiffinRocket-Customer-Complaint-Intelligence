@@ -82,20 +82,24 @@ export function ActiveDatasetProvider({ children }: { children: React.ReactNode 
     }
   }, []);
 
-  const activateDataset = useCallback(
-    async (datasetId: string): Promise<boolean> => {
+  const runActivation = useCallback(
+    async (
+      action: () => Promise<DatasetMeta>,
+      successMsg: (meta: DatasetMeta) => string,
+      fallbackError: string,
+    ): Promise<boolean> => {
       setSwitching(true);
       setError(null);
       setNotice(null);
       // Invalidate stale overview immediately so old numbers never flash as the new dataset.
       setOverview(null);
       try {
-        const meta = await api.activateDataset(datasetId);
+        const meta = await action();
         await loadSnapshot(true);
-        setNotice(`Activated "${meta.name}" (${meta.row_count.toLocaleString()} reviews). All pages refreshed.`);
+        setNotice(successMsg(meta));
         return true;
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Failed to activate dataset.');
+        setError(err instanceof ApiError ? err.message : fallbackError);
         await loadSnapshot(true);
         return false;
       }
@@ -103,22 +107,25 @@ export function ActiveDatasetProvider({ children }: { children: React.ReactNode 
     [loadSnapshot],
   );
 
-  const resetToDefault = useCallback(async (): Promise<boolean> => {
-    setSwitching(true);
-    setError(null);
-    setNotice(null);
-    setOverview(null);
-    try {
-      const meta = await api.activateDefault();
-      await loadSnapshot(true);
-      setNotice(`Switched back to "${meta.name}" (${meta.row_count.toLocaleString()} reviews).`);
-      return true;
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to switch back to default dataset.');
-      await loadSnapshot(true);
-      return false;
-    }
-  }, [loadSnapshot]);
+  const activateDataset = useCallback(
+    (datasetId: string) =>
+      runActivation(
+        () => api.activateDataset(datasetId),
+        (meta) => `Activated "${meta.name}" (${meta.row_count.toLocaleString()} reviews). All pages refreshed.`,
+        'Failed to activate dataset.',
+      ),
+    [runActivation],
+  );
+
+  const resetToDefault = useCallback(
+    () =>
+      runActivation(
+        () => api.activateDefault(),
+        (meta) => `Switched back to "${meta.name}" (${meta.row_count.toLocaleString()} reviews).`,
+        'Failed to switch back to default dataset.',
+      ),
+    [runActivation],
+  );
 
   const deleteUploadedDataset = useCallback(
     async (datasetId: string): Promise<boolean> => {

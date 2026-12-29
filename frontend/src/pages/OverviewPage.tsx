@@ -22,7 +22,7 @@ import {
 import { useActiveDataset } from '../hooks/useActiveDataset';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/FeedbackStates';
 import { LabelSourceBadge, SentimentBadge, ThemeBadge } from '../components/Badges';
-import { formatConfidence, formatTheme, formatTimestamp, SENTIMENT_META, THEME_COLORS } from '../utils/format';
+import { CHART_TOOLTIP_STYLE, formatConfidence, formatTheme, formatTimestamp, SENTIMENT_META, THEME_COLORS } from '../utils/format';
 import type { PageId } from '../components/Layout';
 import type { SentimentLabel, ThemeLabel } from '../types/api';
 
@@ -226,12 +226,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                 />
                 <Tooltip
                   cursor={{ fill: '#F8F7F4' }}
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E7E5DF',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                  }}
+                  contentStyle={CHART_TOOLTIP_STYLE}
                   formatter={(value: number, _name, item) => [
                     `${value.toLocaleString()} (${item?.payload?.percentage?.toFixed(1) ?? 0}%)`,
                     'Reviews',
@@ -272,12 +267,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                 />
                 <Tooltip
                   cursor={{ fill: '#F8F7F4' }}
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E7E5DF',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                  }}
+                  contentStyle={CHART_TOOLTIP_STYLE}
                   formatter={(value: number, _name, item) => [
                     `${value.toLocaleString()} (${item?.payload?.percentage?.toFixed(1) ?? 0}%)`,
                     'Reviews',
@@ -382,14 +372,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
                   tickLine={false}
                   allowDecimals={false}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E7E5DF',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                  }}
-                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="total"

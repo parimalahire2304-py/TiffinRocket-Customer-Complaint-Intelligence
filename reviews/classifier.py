@@ -19,11 +19,11 @@ from sklearn.svm import LinearSVC
 THEMES = ("late_delivery", "cold_food", "wrong_item", "rude_staff", "price", "app_issue", "other")
 SENTIMENTS = ("positive", "negative", "neutral")
 DATA = Path(__file__).resolve().parents[1] / "data" / "reviews.csv"
-MODEL_VERSION = "tfidf-word-char-calsvc-v9"
+MODEL_VERSION = "tfidf-word-char-calsvc-v10"
 LOW_CONFIDENCE_THRESHOLD = 0.55
 
 # Pure filler stopwords excluded from Word TF-IDF and evidence chips.
-# Negations (not, no, never, nahi, na) and contrast words (but, however, lekin, par, magar)
+# Negations (not, no, never, nahi, na, mat) and contrast words (but, however, lekin, par, magar, bas)
 # are intentionally KEPT so meaning is never stripped.
 _FILLER_STOPWORDS: frozenset[str] = frozenset({
     "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for", "with",
@@ -103,7 +103,6 @@ _SPELLING_MAP: dict[str, str] = {
     "disapears": "disappears",
     "jaata": "jata",
     "jatta": "jata",
-    "ghante": "ghante",
     "ghanta": "ghante",
 }
 
@@ -134,7 +133,6 @@ _DEVANAGARI_SPELLING_MAP: dict[str, str] = {
     "रिफ़ंड": "रिफंड",
     "आयी": "आई",
     "आया": "आई",
-    "बहुत": "बहुत",
     "बहोत": "बहुत",
 }
 
@@ -439,6 +437,23 @@ _FORGOT_WHOLE_ORDER_RE = re.compile(
 )
 _FORGOT_PARTIAL_ITEM_RE = re.compile(
     r"\b(?:forgot|forgotten)\s+(?:to\s+(?:pack|include|send|add)\s+)?(?:my|the|our)?\s*(?!order\b|parcel\b|delivery\b)[a-z]+\b"
+)
+# Generalized wrong-recipient / negated-ownership patterns across English & Hinglish.
+# Guarded with negative lookahead so "mera order nahi aaya/mila" stays late_delivery, NOT wrong_item.
+_ORDER_NOUN_EN_HI = r"(?:order|parcel|meal|food|dish|item|delivery|bag|box|packet|tiffin|khana|samaan)"
+_POSS_EN_HI = r"(?:mera|meri|mere|hamara|hamari|hamare|mine|ours)"
+_DELIVERY_VERB_GUARD_EN_HI = r"(?!(?:aay[aei]|mil[aei]|pahunch[aei]|pohch[aei]|hua|hui|bhej[aei]|diya|diye|pack|arrived|reached|delivered|came|showed)\b)"
+_WRONG_OWNER_RE = re.compile(
+    rf"\b{_ORDER_NOUN_EN_HI}\b(?:\s+[a-z]+){{0,3}}\s+\b{_POSS_EN_HI}\b(?:\s+(?:toh|hi|bilkul|to))?\s+\b(?:nahi|not)\b"
+    rf"|\b(?:not|nahi)\s+(?:actually\s+|even\s+)?(?:my|our|{_POSS_EN_HI})\s+{_ORDER_NOUN_EN_HI}\b"
+    rf"|\b(?:mera|meri|mere|hamara|hamari|hamare)\s+{_ORDER_NOUN_EN_HI}\s+(?:toh\s+|bilkul\s+)?nahi(?:\s+{_DELIVERY_VERB_GUARD_EN_HI}|$)"
+    rf"|\bnot\s+(?:mine|ours)\b"
+    rf"|\b(?:kisi\s+(?:aur|dusre)|dusre)\s+(?:(?:customer|person|aadmi|insaan|bande|ghar|flat|neighbor|neighbour)\s+)?k[aei]\b"
+    rf"|\b(?:someone\s+else|another\s+(?:customer|person)|wrong\s+(?:person|customer|recipient)|belong(?:s|ed)?\s+to\s+(?:someone|another))\b"
+)
+_IMPERATIVE_REQUEST_RE = re.compile(
+    r"\b(?:mat\s+(?:karo|karna|bhejo|bhejna|cancel|lo|lena|do|dena|bhoolna)|cancel\s+mat\s+karo)\b"
+    r"|\b(?:jaldi|soon|quickly)\s+(?:bhej|bhejo|bhejna|deliver|send|kar|karo|de|do|la|lao|pahunchao|pohchao)\b"
 )
 
 _COLD_FOOD_PHRASES = (
@@ -761,7 +776,9 @@ _NEGATED_PRICE_RE = re.compile(
 )
 _NEGATED_WRONG_RE = re.compile(
     r"\b(?:did\s+not|do\s+not|not|never)\s+(?:receive|get|send)?\s*(?:the\s+|a\s+|any\s+)?(?:wrong|galat)\b"
-    r"|\b(?:missing|galat)\s+(?:nahi|not)\b|\bkuch\s+bhi\s+missing\s+nahi\b"
+    r"|\b(?:missing|galat|wrong)\s+(?:(?:order|item|items|dish|food|meal|samaan|parcel|packet|box)\s+)?(?:nahi|not)\b"
+    r"|\bkuch\s+bhi\s+(?:missing|galat)\s+nahi\b"
+    r"|\bkoi\s+(?:galat|wrong)\s+(?:order|item|dish|food|meal|samaan|parcel)?\s*nahi\b"
 )
 _NEGATED_APP_RE = re.compile(
     r"\b(?:na\s+app|na\s+payment|no\s+app\s+issue|no\s+issue\s+in\s+app|did\s+not\s+crash|app\s+crash\s+nahi|did\s+not\s+fail|payment\s+fail\s+nahi)\b"
@@ -781,6 +798,17 @@ _BALANCED_NEUTRAL_RE = re.compile(
 )
 _EXPECTED_DELAY_RE = re.compile(r"\bexpected\s+(?:a\s+)?delay\b")
 
+_ANY_NEGATED_ISSUE_RES = (
+    _NEGATED_LATE_RE,
+    _NEGATED_COLD_RE,
+    _NEGATED_RUDE_RE,
+    _NEGATED_PRICE_RE,
+    _NEGATED_WRONG_RE,
+    _NEGATED_APP_RE,
+    _NEGATED_COMPLAINT_RE,
+    _EXPECTED_DELAY_RE,
+)
+
 _MINOR_DISMISSAL_PHRASES = (
     "no problem",
     "no issue",
@@ -793,7 +821,11 @@ _MINOR_DISMISSAL_PHRASES = (
 _DEV_NEGATED_PATTERNS: dict[str, tuple[str, ...]] = {
     "cold_food": ("ठंडा नहीं", "ठंडा बिल्कुल नहीं", "बिलकुल ठंडा नहीं", "नहीं था ठंडा"),
     "late_delivery": ("देर नहीं", "देर से नहीं", "लेट नहीं"),
-    "wrong_item": ("गलत नहीं", "कुछ गायब नहीं", "सब कुछ था", "सही सामान", "सही ऑर्डर"),
+    "wrong_item": (
+        "गलत नहीं", "गलत ऑर्डर नहीं", "गलत सामान नहीं", "गलत आइटम नहीं", "गलत डिश नहीं",
+        "गलत खाना नहीं", "कोई गलत नहीं", "कोई गलत ऑर्डर नहीं", "कुछ गायब नहीं",
+        "सब कुछ था", "सही सामान", "सही ऑर्डर",
+    ),
     "rude_staff": ("बदतमीजी नहीं", "रूड नहीं", "असभ्य नहीं"),
     "price": ("महंगा नहीं", "ज्यादा महंगा नहीं"),
     "app_issue": ("क्रैश नहीं", "ऐप में कोई दिक्कत नहीं", "पेमेंट फेल नहीं"),
@@ -845,6 +877,19 @@ _DEV_POSITIVE_PHRASES = (
     "बढ़िया सर्विस", "अच्छी पैकेजिंग", "बढ़िया पैकेजिंग", "सही चल रहा", "अच्छे से काम", "अच्छा",
 )
 _DEV_NEUTRAL_PHRASES = ("ठीक ठाक", "ठीक था", "ठीक है", "औसत", "साधारण", "चलेगा", "नॉर्मल")
+
+# Cross-script (Devanagari + Latin) wrong-recipient / negated-ownership pattern.
+# Avoids ASCII \b around Devanagari matras; guards against delivery verbs ("मेरा ऑर्डर नहीं आया").
+_ORDER_NOUN_MIX = r"(?:order|parcel|meal|food|dish|item|delivery|bag|box|packet|tiffin|khana|samaan|ऑर्डर|पार्सल|खाना|डिश|आइटम|सामान|डिलीवरी|पैकेट|टिफिन|बैग|बॉक्स)"
+_POSS_MIX = r"(?:mera|meri|mere|hamara|hamari|hamare|mine|ours|मेरा|मेरी|मेरे|हमारा|हमारी|हमारे)"
+_NEG_MIX = r"(?:nahi|not|नहीं)"
+_DELIVERY_VERB_GUARD_MIX = r"(?!(?:aay[aei]|mil[aei]|pahunch[aei]|pohch[aei]|hua|hui|bhej[aei]|diya|diye|pack|आया|आई|आए|मिला|मिली|मिले|पहुंचा|पहुँचा|पहुंची|हुआ|हुई|भेजा|भेजी|दिया|दिए)(?:\s|$))"
+_DEV_WRONG_OWNER_RE = re.compile(
+    rf"(?:^|\s){_ORDER_NOUN_MIX}(?:\s+\S+){{0,3}}\s+{_POSS_MIX}(?:\s+(?:तो|ही|बिल्कुल|toh|hi|bilkul))?\s+{_NEG_MIX}(?:\s|$)"
+    rf"|(?:^|\s){_POSS_MIX}\s+{_ORDER_NOUN_MIX}(?:\s+(?:तो|बिल्कुल|toh|bilkul))?\s+{_NEG_MIX}(?:\s+{_DELIVERY_VERB_GUARD_MIX}|$)"
+    rf"|(?:^|\s){_NEG_MIX}\s+(?:my|our|{_POSS_MIX})\s+{_ORDER_NOUN_MIX}(?:\s|$)"
+    rf"|(?:^|\s)(?:(?:किसी\s+(?:और|दूसरे)|दूसरे)\s+(?:(?:कस्टमर|ग्राहक|व्यक्ति|आदमी|इंसान|घर|फ्लैट)\s+)?क[ाेी]|(?:kisi\s+(?:aur|dusre)|dusre)\s+(?:(?:customer|person|aadmi|insaan|bande|ghar|flat)\s+)?k[aei]|someone\s+else)"
+)
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 _PUNCT_TABLE = str.maketrans(string.punctuation, " " * len(string.punctuation))
@@ -916,6 +961,9 @@ def _analyze_devanagari_clause(clause: str) -> tuple[list[str], str | None, bool
         if any(ph in clause for ph in phrases):
             issues.append(theme)
 
+    if "wrong_item" not in negated_themes and "wrong_item" not in issues and _DEV_WRONG_OWNER_RE.search(clause):
+        issues.append("wrong_item")
+
     if any(p in clause for p in _DEV_GENERAL_NEG_PHRASES):
         return list(dict.fromkeys(issues)), "negative", has_negated_issue
     if issues:
@@ -979,9 +1027,9 @@ def _detect_clause_issues(
             elif "refund" not in words:
                 issues.append("wrong_item")
 
-    # Wrong item / substitution / partial omission
+    # Wrong item / substitution / partial omission / wrong recipient ownership
     if not _NEGATED_WRONG_RE.search(clause):
-        if any(ph in clause for ph in _WRONG_ITEM_PHRASES):
+        if any(ph in clause for ph in _WRONG_ITEM_PHRASES) or _WRONG_OWNER_RE.search(clause):
             issues.append("wrong_item")
         elif not _FORGOT_WHOLE_ORDER_RE.search(clause) and _FORGOT_PARTIAL_ITEM_RE.search(clause) and any(
             w in words for w in ("raita", "chutney", "sauce", "drink", "coke", "pepsi", "dessert", "gulab", "roti", "naan", "salad", "spoon", "cutlery", "dip", "fries", "bread", "rice", "curry", "paneer", "biryani", "item", "items", "dish", "side", "sides", "extra", "pack", "include", "send", "add")
@@ -1051,6 +1099,8 @@ def _detect_clause_sentiment(clause: str) -> str | None:
         return "negative"
     if not words.isdisjoint(_GENERAL_NEGATIVE_WORDS):
         return "negative"
+    if _IMPERATIVE_REQUEST_RE.search(clause):
+        return "neutral"
     if any(ph in clause for ph in _POSITIVE_PHRASES):
         return "positive"
     if not words.isdisjoint(_POSITIVE_WORDS):
@@ -1207,7 +1257,7 @@ def _detect_cross_clause_wrong_item(norm_full: str) -> bool:
 
 
 def classify_detailed(texts: list[str]) -> list[dict]:
-    """Classify reviews using the single unified v9 pipeline and return rich audit metadata."""
+    """Classify reviews using the single unified v10 pipeline and return rich audit metadata."""
     if not texts:
         return []
 
@@ -1253,6 +1303,12 @@ def classify_detailed(texts: list[str]) -> list[dict]:
         seen_staff_subject = False
         seen_app_subject = False
 
+        def _record_issues(items: list[str]) -> None:
+            for iss in items:
+                issue_counts[iss] += 1
+                if iss not in first_seen_issues:
+                    first_seen_issues.append(iss)
+
         for idx_c, c in enumerate(clauses):
             next_clause = clauses[idx_c + 1] if idx_c + 1 < len(clauses) else ""
             dismissed_here = any(p in c for p in _MINOR_DISMISSAL_PHRASES) or (
@@ -1264,52 +1320,37 @@ def classify_detailed(texts: list[str]) -> list[dict]:
                 if d_neg:
                     has_negated_issue = True
                 if not dismissed_here:
-                    for iss in d_issues:
-                        issue_counts[iss] += 1
-                        if iss not in first_seen_issues:
-                            first_seen_issues.append(iss)
+                    _record_issues(d_issues)
                 if d_sent is not None:
                     clause_sents.append(d_sent)
                     if d_sent == "negative" and not d_issues:
                         has_severe_gen_neg = True
                 if re.search(r"[a-z]", c):
-                    l_issues = [] if dismissed_here else _detect_clause_issues(
-                        c,
-                        has_prior_staff_subject=seen_staff_subject,
-                        has_prior_app_subject=seen_app_subject,
-                    )
-                    for iss in l_issues:
-                        issue_counts[iss] += 1
-                        if iss not in first_seen_issues:
-                            first_seen_issues.append(iss)
+                    if not dismissed_here:
+                        _record_issues(
+                            _detect_clause_issues(
+                                c,
+                                has_prior_staff_subject=seen_staff_subject,
+                                has_prior_app_subject=seen_app_subject,
+                            )
+                        )
                     l_sent = _detect_clause_sentiment(c)
                     if l_sent is not None:
                         clause_sents.append(l_sent)
                         if l_sent == "negative" and not _MILD_CAVEAT_RE.search(c):
                             has_severe_gen_neg = True
             else:
-                if (
-                    _NEGATED_LATE_RE.search(c)
-                    or _NEGATED_COLD_RE.search(c)
-                    or _NEGATED_RUDE_RE.search(c)
-                    or _NEGATED_PRICE_RE.search(c)
-                    or _NEGATED_WRONG_RE.search(c)
-                    or _NEGATED_APP_RE.search(c)
-                    or _NEGATED_COMPLAINT_RE.search(c)
-                    or _EXPECTED_DELAY_RE.search(c)
-                ):
+                if any(rx.search(c) for rx in _ANY_NEGATED_ISSUE_RES):
                     has_negated_issue = True
 
                 if not dismissed_here:
-                    c_issues = _detect_clause_issues(
-                        c,
-                        has_prior_staff_subject=seen_staff_subject,
-                        has_prior_app_subject=seen_app_subject,
+                    _record_issues(
+                        _detect_clause_issues(
+                            c,
+                            has_prior_staff_subject=seen_staff_subject,
+                            has_prior_app_subject=seen_app_subject,
+                        )
                     )
-                    for iss in c_issues:
-                        issue_counts[iss] += 1
-                        if iss not in first_seen_issues:
-                            first_seen_issues.append(iss)
 
                 c_sent = _detect_clause_sentiment(c)
                 if c_sent is not None:
@@ -1472,6 +1513,12 @@ def classify_detailed(texts: list[str]) -> list[dict]:
             source = "devanagari_rule" if is_pure_devanagari else "ml_with_context"
             rule_evidence.append("Balanced neutral or negated-complaint phrasing detected.")
 
+        elif has_neutral_clause and not has_active_issues and not has_gen_neg_clause and not has_pos_clause and any(_IMPERATIVE_REQUEST_RE.search(c) for c in clauses):
+            pred_theme = "other"
+            pred_sent = "neutral"
+            source = "ml_with_context"
+            rule_evidence.append("Imperative request/instruction without a complaint or praise.")
+
         elif has_pos_clause and not has_gen_neg_clause and not has_neutral_clause and not (has_complaint_token and not has_negated_issue):
             pred_theme = "other"
             pred_sent = "positive"
@@ -1540,18 +1587,20 @@ def classify(texts: list[str]) -> list[dict]:
     return [{"theme": r["theme"], "sentiment": r["sentiment"]} for r in classify_detailed(texts)]
 
 
+@lru_cache(maxsize=1)
+def _default_training_count() -> int:
+    try:
+        return sum(1 for r in load_reviews() if r.get("theme") and r.get("sentiment"))
+    except Exception:
+        return 0
+
+
 def get_model_info() -> dict:
     """Return metadata describing the active classification pipeline."""
-    rows = []
-    try:
-        rows = load_reviews()
-    except Exception:
-        pass
-    labelled_count = sum(1 for r in rows if r.get("theme") and r.get("sentiment"))
     return {
         "model_version": MODEL_VERSION,
         "algorithm": "Word (1-2) + Character char_wb (3-5) TF-IDF with Calibrated LinearSVC (C=0.5, sigmoid) + negative-first multilingual clause engine",
-        "training_rows_default_dataset": labelled_count,
+        "training_rows_default_dataset": _default_training_count(),
         "low_confidence_threshold": LOW_CONFIDENCE_THRESHOLD,
         "themes": list(THEMES),
         "sentiments": list(SENTIMENTS),

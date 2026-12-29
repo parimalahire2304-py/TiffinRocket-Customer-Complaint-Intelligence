@@ -1,5 +1,4 @@
-import pytest
-from reviews import SENTIMENTS, THEMES, classify, weekly_report, load_reviews
+from reviews import SENTIMENTS, THEMES, classify, weekly_report
 
 def test_classify_exact_keys_types_and_length():
     texts = ["food was cold", "rider shouted at me"]

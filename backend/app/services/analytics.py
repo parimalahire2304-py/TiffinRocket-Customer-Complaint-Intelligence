@@ -99,7 +99,7 @@ def build_overview(store: DatasetStore, ds: StoredDataset) -> dict[str, Any]:
     }
 
 
-def query_reviews(
+def filter_and_sort_reviews(
     ds: StoredDataset,
     *,
     search: str = "",
@@ -110,11 +110,9 @@ def query_reviews(
     needs_review: bool | None = None,
     date_from: str = "",
     date_to: str = "",
-    page: int = 1,
-    page_size: int = 20,
     sort_by: str = "date",
     sort_dir: str = "desc",
-) -> dict[str, Any]:
+) -> list[dict[str, Any]]:
     rows = ds.enriched_rows
     q = search.strip().lower()
     theme_f = theme.strip().lower()
@@ -157,7 +155,38 @@ def query_reviews(
         filtered.sort(key=lambda r: r["sentiment"], reverse=reverse)
     else:
         filtered.sort(key=lambda r: (r.get("date") or "", r.get("review_id") or ""), reverse=reverse)
+    return filtered
 
+
+def query_reviews(
+    ds: StoredDataset,
+    *,
+    search: str = "",
+    theme: str = "",
+    sentiment: str = "",
+    script: str = "",
+    label_source: str = "",
+    needs_review: bool | None = None,
+    date_from: str = "",
+    date_to: str = "",
+    page: int = 1,
+    page_size: int = 20,
+    sort_by: str = "date",
+    sort_dir: str = "desc",
+) -> dict[str, Any]:
+    filtered = filter_and_sort_reviews(
+        ds,
+        search=search,
+        theme=theme,
+        sentiment=sentiment,
+        script=script,
+        label_source=label_source,
+        needs_review=needs_review,
+        date_from=date_from,
+        date_to=date_to,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+    )
     total = len(filtered)
     safe_page_size = max(1, min(page_size, 100))
     total_pages = max(1, math.ceil(total / safe_page_size)) if total > 0 else 1
@@ -165,7 +194,7 @@ def query_reviews(
     start = (safe_page - 1) * safe_page_size
     page_items = filtered[start : start + safe_page_size]
 
-    available_scripts = sorted({r["script"] for r in rows if r.get("script")})
+    available_scripts = sorted({r["script"] for r in ds.enriched_rows if r.get("script")})
 
     return {
         "dataset_id": ds.dataset_id,
