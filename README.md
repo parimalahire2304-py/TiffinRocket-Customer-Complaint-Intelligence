@@ -14,7 +14,7 @@ TiffinRocket is a dynamic multilingual customer complaint intelligence web appli
 | **Testing** | pytest `9.2.0` (backend, NLP, 63 contextual + 64 multilingual regressions — 165 tests), Vitest `3.2.7` + Testing Library + jsdom (frontend — 3 tests) |
 | **Tooling** | Node.js `v24.20.0`, npm `11.19.0`, PowerShell one-command launcher (`start.ps1`) |
 
-*(Legacy Streamlit UI has been completely removed from the runtime stack and replaced with React + FastAPI.)*
+
 
 ## Architecture
 
@@ -97,7 +97,7 @@ AZ4C-CAMPUS-L2-complaints-starter/
 └── explanation.md               # Detailed code and data-flow explanation
 ```
 
-*(Generated/local directories such as `__pycache__/`, `.pytest_cache/`, `frontend/node_modules/`, `frontend/dist/`, `frontend/.env`, and `frontend/tsconfig.tsbuildinfo` are omitted above.)*
+
 
 ## Prerequisites
 
