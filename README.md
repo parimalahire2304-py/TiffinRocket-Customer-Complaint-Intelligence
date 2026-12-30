@@ -265,5 +265,4 @@ npm run build
 - **Antigravity:** Used for frontend development assistance, particularly UI/UX design, website layout, and visual interface development.
 
 **Transparency statement:**
-
 AI tools assisted in different stages of the development process, but they were used as supporting tools rather than replacements for the development process. The project implementation, integration, testing, evaluation, and final decisions were reviewed as part of the development workflow.
