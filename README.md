@@ -255,3 +255,15 @@ npm run build
 - **CSV upload rejected:** Confirm the file is `.csv`, UTF-8 encoded, non-empty, under 5 MB / 10,000 rows, and contains a `text` column.
 - **Module collision with legacy `app.py`:** Start Uvicorn from the `backend/` directory (`cd backend && uvicorn app.main:app --reload`).
 - **Port already in use:** Pass `--port 8001` to Uvicorn and update `VITE_API_BASE_URL` in `frontend/.env`.
+
+## AI Usage Disclosure
+
+**AI tools were used as development assistance during this project:**
+
+- **ChatGPT (OpenAI):** Used for project research, understanding technical concepts, brainstorming solutions, and generating/refining development prompts.
+- **Claude (Anthropic):** Used to assist with coding, code implementation, debugging, refactoring, and automating parts of the development workflow.
+- **Antigravity:** Used for frontend development assistance, particularly UI/UX design, website layout, and visual interface development.
+
+**Transparency statement:**
+
+AI tools assisted in different stages of the development process, but they were used as supporting tools rather than replacements for the development process. The project implementation, integration, testing, evaluation, and final decisions were reviewed as part of the development workflow.
